@@ -220,6 +220,29 @@ details.cfg[open] summary::after{transform:rotate(45deg)}
 .fut-row span:first-child{min-width:0;color:var(--ink) !important}
 .fut-row span:last-child{white-space:nowrap}
 .fut-row small{display:block;color:var(--muted);font-size:.78rem}
+/* planificador */
+.plan-bar{position:relative;height:12px;border-radius:99px;background:var(--line);display:flex;overflow:visible;margin:12px 0 22px}
+.plan-seg{height:100%;flex:0 0 auto}
+.plan-seg:first-child{border-radius:99px 0 0 99px}
+.plan-seg.rayado{background:repeating-linear-gradient(45deg,var(--c) 0 5px,transparent 5px 9px)}
+.plan-seg.punteado{background:radial-gradient(circle,var(--c) 1.6px,transparent 1.8px) 0 0/6px 6px}
+.plan-marca{position:absolute;top:-3px;bottom:-3px;width:0}
+.plan-marca i{position:absolute;left:-1px;top:0;bottom:0;width:2px;background:var(--ink);opacity:.35}
+.plan-marca b{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:.72rem;color:var(--muted);font-weight:500;margin-top:2px}
+.plan-marca.act i{opacity:.9}
+.plan-marca.act b{color:var(--ink);font-weight:700}
+.plan-ley{display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted);flex-wrap:wrap;margin-bottom:4px}
+.plan-ley-m{margin-left:6px}
+.ana-dot.sim{background:radial-gradient(circle,var(--muted) 1.4px,transparent 1.6px) 0 0/4px 4px}
+.plan-pend-row{padding:10px 0;border-bottom:1px solid var(--line)}
+.plan-pend-row:last-child{border-bottom:none}
+.plan-pend-top{display:flex;justify-content:space-between;gap:10px;font-size:.9rem;font-weight:500}
+.plan-pend-top span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.plan-pend-bot{margin-top:6px}
+.plan-pend-bot select{width:100%;font-family:inherit;font-size:.95rem;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.plan-pend-bot small{display:block;color:var(--muted);font-size:.78rem;margin-top:4px}
+#plan-consejos .mono-alert{margin:0 0 8px}
+
 /* monotributo */
 .mono-alert{font-size:.8rem;line-height:1.45;padding:11px 13px;border-radius:10px;margin:4px 0 14px}
 .mono-alert.ok{background:var(--good-bg);color:var(--good)}
@@ -728,6 +751,11 @@ details.cfg[open] summary::after{transform:rotate(45deg)}
     </div>
   </div>
   <div class="panel" id="panel-monotributo">
+    <div class="filters" id="mono-vistas" style="margin-bottom:12px">
+      <button class="filter-chip active" data-vista="control">Control</button>
+      <button class="filter-chip" data-vista="plan">Planificador</button>
+    </div>
+    <div id="mono-v-control">
     <div class="hero-card">
       <div class="hero-top">
         <div class="hero-top-text">
@@ -869,8 +897,47 @@ details.cfg[open] summary::after{transform:rotate(45deg)}
       <p class="hint-text" id="mono-cli-hint" style="margin:0"></p>
       <button class="btn btn-ghost btn-sm" id="mono-cli-ir" style="margin-top:10px">Ir a Clientes</button>
     </div>
-  </div>
+    </div>
+    <div id="mono-v-plan" hidden>
+      <p class="hint-text" style="margin-top:4px">Tu categoría se define en cada recategorización (enero y julio) con lo facturado en los 12 meses anteriores. Acá ves cuánto podés facturar en cada período y cuándo conviene facturar cada trabajo.</p>
+      <label class="checkbox-row" for="plan-inc-pend"><input id="plan-inc-pend" type="checkbox" checked><span>Incluir trabajos pendientes</span></label>
+      <label class="checkbox-row" for="plan-inc-sim"><input id="plan-inc-sim" type="checkbox" checked><span>Incluir simulaciones</span></label>
 
+      <div id="plan-consejos"></div>
+      <div id="plan-periodos"></div>
+
+      <div class="plus-card plus-card-detail">
+        <div class="plus-card-head">
+          <div class="plus-text">
+            <div class="label">Cuándo facturar los pendientes</div>
+            <div class="sub">Elegí el mes y mirá cómo cambia cada recategorización</div>
+          </div>
+        </div>
+        <div id="plan-pend"></div>
+      </div>
+
+      <div class="plus-card plus-card-detail">
+        <div class="plus-card-head">
+          <div class="plus-text">
+            <div class="label">¿Y si facturo…?</div>
+            <div class="sub">Simulaciones: no son facturas reales ni se suman al control</div>
+          </div>
+        </div>
+        <div class="form-row" style="margin-top:10px">
+          <label for="sim-desc">Descripción</label>
+          <input id="sim-desc" type="text" placeholder="Ej: obra nueva cliente X">
+        </div>
+        <div class="form-grid">
+          <div class="form-row"><label for="sim-monto">Monto</label><input id="sim-monto" type="number" step="0.01" placeholder="0,00"></div>
+          <div class="form-row"><label for="sim-mes">Mes</label><select id="sim-mes"></select></div>
+        </div>
+        <button class="btn btn-ghost" id="sim-add" style="width:100%">Agregar simulación</button>
+        <div id="plan-sims" style="margin-top:8px"></div>
+      </div>
+
+      <p class="hint-text" style="margin-top:14px">Los topes que se usan son los vigentes desde agosto 2026. ARCA los actualiza en febrero y agosto (suelen subir con la inflación), así que el margen real suele ser algo mayor. Usalo como guía y confirmá con tu contador.</p>
+    </div>
+  </div>
   </div>
 </div>
 
@@ -2772,6 +2839,211 @@ function renderAnalisis(){
   document.getElementById("ana-rend-cat").innerHTML = rh || '<div class="empty">Sin rendiciones en este período.</div>';
 }
 
+// --- planificador de facturación (monotributo) ---
+var MESES_CORTOS = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+function planMesLabel(ym){ var p = ym.split("-"); return MESES_CORTOS[+p[1]-1] + " " + p[0]; }
+function planMesesFuturos(n){
+  var d = new Date(), out = [];
+  for(var i=0;i<n;i++){ var x = new Date(d.getFullYear(), d.getMonth()+i, 1); out.push(x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")); }
+  return out;
+}
+function planFechaDeMes(ym){
+  var hoy = todayISO();
+  return ym === hoy.slice(0,7) ? hoy : ym + "-15";
+}
+// las dos próximas recategorizaciones: enero (período ene–dic del año anterior) y julio (jul del año anterior – jun)
+function planRecats(){
+  var hoy = new Date(), y = hoy.getFullYear(), m = hoy.getMonth()+1, d = hoy.getDate(), lista = [];
+  function enero(Y){ return { nombre:"Enero " + Y, desde:(Y-1)+"-01-01", hasta:(Y-1)+"-12-31", vence:Y+"-02-05", rige:"febrero a julio " + Y }; }
+  function julio(Y){ return { nombre:"Julio " + Y, desde:(Y-1)+"-07-01", hasta:Y+"-06-30", vence:Y+"-08-05", rige:"agosto " + Y + " a enero " + (Y+1) }; }
+  // la próxima cuyo período todavía no cerró
+  var cand = [enero(y), julio(y), enero(y+1), julio(y+1)];
+  var hoyIso = todayISO();
+  cand.forEach(function(r){ if(r.hasta >= hoyIso && lista.length < 2) lista.push(r); });
+  return lista;
+}
+function planCatAnterior(cat){ var i = MONO_TOPES.findIndex(function(t){ return t[0]===cat; }); return i > 0 ? MONO_TOPES[i-1] : null; }
+function planCatSiguiente(cat){ var i = MONO_TOPES.findIndex(function(t){ return t[0]===cat; }); return i >= 0 && i < MONO_TOPES.length-1 ? MONO_TOPES[i+1] : null; }
+
+function planItems(opts){
+  // facturas reales + pendientes (en el mes elegido) + simulaciones
+  var items = state.mono.facturas.map(function(f){ return { fecha:f.fecha, monto:Number(f.monto)||0, tipo:"real" }; });
+  var plan = state.mono.planPend || {};
+  if(opts.pend){
+    state.trabajos.filter(function(t){ return t.estado === "pendiente"; }).forEach(function(t){
+      var ym = plan[t.id] || todayISO().slice(0,7);
+      items.push({ fecha: planFechaDeMes(ym), monto:Number(t.monto)||0, tipo:"pend", ref:t });
+    });
+  }
+  if(opts.sim){
+    (state.mono.sims || []).forEach(function(s){ items.push({ fecha: planFechaDeMes(s.mes), monto:Number(s.monto)||0, tipo:"sim", ref:s }); });
+  }
+  return items;
+}
+function planSumar(items, r){
+  var out = { real:0, pend:0, sim:0, total:0 };
+  items.forEach(function(it){ if(it.fecha >= r.desde && it.fecha <= r.hasta){ out[it.tipo] += it.monto; out.total += it.monto; } });
+  return out;
+}
+function planMesesRestantes(r){
+  var hoy = new Date(), fin = new Date(r.hasta + "T12:00:00");
+  var n = (fin.getFullYear() - hoy.getFullYear())*12 + (fin.getMonth() - hoy.getMonth()) + 1;
+  return Math.max(1, n);
+}
+
+function renderPlanificador(){
+  var cont = document.getElementById("plan-periodos"); if(!cont) return;
+  var incP = document.getElementById("plan-inc-pend").checked, incS = document.getElementById("plan-inc-sim").checked;
+  var catAct = state.mono.categoria || "A", act = state.mono.actividad === "bienes" ? "bienes" : "servicios";
+  var recats = planRecats();
+  var items = planItems({ pend:incP, sim:incS });
+  var itemsSinPend = planItems({ pend:false, sim:incS });
+  var consejos = [];
+  var catVigente = catAct; // la categoría que vas a tener cuando llegue cada recategorización
+
+  cont.innerHTML = recats.map(function(r, idx){
+    var catAct = catVigente;
+    var s = planSumar(items, r);
+    var cat = monoCategoriaPara(s.total);
+    var tope = cat ? monoTope(cat) : MONO_TOPES[MONO_TOPES.length-1][1];
+    var pctCat = tope > 0 ? s.total / tope * 100 : 0;
+    var col = colorAvance(cat ? pctCat : 120, "subeMal");
+    var cuotaAct = monoCuota(catAct, act), cuotaRes = cat ? monoCuota(cat, act) : 0;
+    var meses = planMesesRestantes(r);
+    // escala de la barra: hasta el tope de la categoría siguiente a la resultante
+    var sig = cat ? planCatSiguiente(cat) : null, ant = cat ? planCatAnterior(cat) : null;
+    var escala = Math.max(s.total, (sig ? sig[1] : tope)) * 1.04;
+    var marcas = MONO_TOPES.filter(function(t){ return t[1] <= escala; }).map(function(t){
+      return '<span class="plan-marca'+(t[0]===catAct?' act':'')+'" style="left:'+(t[1]/escala*100)+'%"><i></i><b>'+t[0]+'</b></span>';
+    }).join("");
+    var w = function(v){ return (v/escala*100).toFixed(2) + "%"; };
+    var barra = '<div class="plan-bar">' +
+      '<div class="plan-seg" style="width:'+w(s.real)+';background:'+col+'"></div>' +
+      '<div class="plan-seg rayado" style="width:'+w(s.pend)+';--c:'+col+'"></div>' +
+      '<div class="plan-seg punteado" style="width:'+w(s.sim)+';--c:'+col+'"></div>' +
+      marcas + '</div>';
+    var margenMantener = monoTope(catAct) - s.total;
+    var filas = '';
+    filas += '<div class="plus-row"><span>Facturado</span><span>'+maskFmt(s.real)+'</span></div>';
+    if(s.pend) filas += '<div class="plus-row"><span>Trabajos pendientes</span><span>'+fmt(s.pend)+'</span></div>';
+    if(s.sim) filas += '<div class="plus-row"><span>Simulado</span><span>'+fmt(s.sim)+'</span></div>';
+    filas += '<div class="plus-row"><span>Categoría resultante</span><span style="color:'+col+';font-weight:600">'+(cat || "Excede")+'</span></div>';
+    filas += '<div class="plus-row"><span>Cuota desde '+r.rige.split(" a ")[0]+'</span><span>'+(cat ? fmt(cuotaRes) : "—")+(cat && cat !== catAct ? ' <small style="color:var(--muted)">(hoy '+fmt(cuotaAct)+')</small>' : '')+'</span></div>';
+    if(margenMantener >= 0){
+      filas += '<div class="plus-row"><span>Para seguir en '+catAct+' podés facturar</span><span>'+fmt(margenMantener)+'</span></div>';
+      if(meses > 1) filas += '<div class="plus-row"><span>≈ por mes en los '+meses+' meses que quedan</span><span>'+fmt(margenMantener/meses)+'</span></div>';
+    } else if(cat){
+      var margenCat = tope - s.total;
+      filas += '<div class="plus-row"><span>Ya pasaste la '+catAct+' por</span><span style="color:var(--bad)">'+fmt(-margenMantener)+'</span></div>';
+      filas += '<div class="plus-row"><span>Para no pasar de la '+cat+' podés facturar</span><span>'+fmt(margenCat)+'</span></div>';
+      if(meses > 1) filas += '<div class="plus-row"><span>≈ por mes en los '+meses+' meses que quedan</span><span>'+fmt(margenCat/meses)+'</span></div>';
+    }
+    if(ant && cat){
+      var bajar = s.total - ant[1];
+      filas += '<div class="plus-row"><span>Para bajar a la '+ant[0]+' sobran</span><span>'+fmt(bajar)+'</span></div>';
+    }
+
+    // consejos
+    var sSinPend = planSumar(itemsSinPend, r), catSinPend = monoCategoriaPara(sSinPend.total);
+    if(incP && s.pend && catSinPend && cat !== catSinPend){
+      var difCuota = monoCuota(cat || "K", act) - monoCuota(catSinPend, act);
+      var despues = new Date(r.hasta + "T12:00:00"); despues.setDate(despues.getDate()+1);
+      consejos.push({ t:"warn", txt:"Los trabajos pendientes que facturás antes del " + fmtDate(r.hasta) + " te suben de la " + catSinPend + " a la " + (cat || "máxima") + " en la recategorización de " + r.nombre.toLowerCase() + " (" + fmt(difCuota) + " más por mes). Si podés, facturalos desde el " + despues.toLocaleDateString("es-AR",{day:"numeric",month:"long"}) + "." });
+    }
+    if(cat && cat !== catAct && (!incP || !s.pend || catSinPend === cat)){
+      if(margenMantener < 0 && cat > catAct){
+        consejos.push({ t: idx===0 ? "bad" : "warn", txt:"En la recategorización de " + r.nombre.toLowerCase() + " te corresponde la " + cat + " aunque no factures nada más. La cuota pasa de " + fmt(cuotaAct) + " a " + fmt(cuotaRes) + "." });
+      }
+    }
+    if(idx === 0 && cat && cat < catAct){
+      consejos.push({ t:"ok", txt:"Si seguís así, en " + r.nombre.toLowerCase() + " podrías bajar a la " + cat + " y pagar " + fmt(cuotaRes) + " por mes." });
+    }
+    if(idx > 0 && cat && cat >= catAct && ant){
+      var hayQueSacar = s.total - ant[1];
+      if(hayQueSacar > 0 && hayQueSacar < s.pend + s.sim + 1){
+        consejos.push({ t:"ok", txt:"Para volver a la " + ant[0] + " en " + r.nombre.toLowerCase() + " tendrías que facturar " + fmt(hayQueSacar) + " menos en el período que cierra el " + fmtDate(r.hasta) + " (por ejemplo, pasando trabajos para después). La cuota bajaría a " + fmt(monoCuota(ant[0], act)) + "." });
+      }
+    }
+    if(idx > 0 && cat && cat < catAct){
+      var margenB = monoTope(cat) - s.total;
+      consejos.push({ t:"ok", txt:"Si entre hoy y el " + fmtDate(r.hasta) + " no facturás más de " + fmt(margenB) + (s.pend || s.sim ? " además de lo pendiente y simulado" : "") + " (≈ " + fmt(margenB/meses) + " por mes), en " + r.nombre.toLowerCase() + " volvés a la " + cat + " y pagás " + fmt(cuotaRes) + " por mes en vez de " + fmt(monoCuota(catAct, act)) + "." });
+    }
+    if(margenMantener > 0 && meses > 1 && idx === 0){
+      consejos.push({ t:"ok", txt:"Hasta el " + fmtDate(r.hasta) + " podés facturar " + fmt(margenMantener) + " más sin cambiar de categoría (≈ " + fmt(margenMantener/meses) + " por mes)." });
+    }
+
+    if(cat) catVigente = cat;
+    var dias = Math.max(0, Math.round((new Date(r.hasta+"T23:59:59") - new Date()) / 86400000));
+    return '<div class="plus-card plus-card-detail plan-periodo">' +
+      '<div class="plus-card-head"><div class="plus-text"><div class="label">Recategorización ' + r.nombre.toLowerCase() + '</div>' +
+      '<div class="sub">Cuenta del ' + fmtDate(r.desde) + ' al ' + fmtDate(r.hasta) + (dias ? ' · cierra en ' + dias + ' día' + (dias===1?'':'s') : ' · cierra hoy') + (idx > 0 ? ' · para entonces estarías en la ' + catAct : '') + '</div></div>' +
+      '<div class="value">' + maskFmt(s.total) + '</div></div>' +
+      barra + '<div class="plan-ley"><span class="ana-dot" style="background:'+col+'"></span>Facturado' + (s.pend ? ' <span class="ana-dot fut"></span>Pendiente' : '') + (s.sim ? ' <span class="ana-dot sim"></span>Simulado' : '') + ' <span class="plan-ley-m">│ topes por categoría</span></div>' +
+      '<div class="plus-breakdown">' + filas + '</div></div>';
+  }).join("");
+
+  // consejos
+  var vistos = {};
+  consejos = consejos.filter(function(c){ if(vistos[c.txt]) return false; vistos[c.txt] = 1; return true; });
+  document.getElementById("plan-consejos").innerHTML = consejos.map(function(c){
+    return '<div class="mono-alert ' + c.t + '">' + escapeHtml(c.txt) + '</div>';
+  }).join("");
+
+  // pendientes con selector de mes
+  var meses12 = planMesesFuturos(13), plan = state.mono.planPend || {};
+  var pend = state.trabajos.filter(function(t){ return t.estado === "pendiente"; });
+  document.getElementById("plan-pend").innerHTML = pend.length ? pend.map(function(t){
+    var ym = plan[t.id] || todayISO().slice(0,7);
+    var r = recats.find(function(x){ var f = planFechaDeMes(ym); return f >= x.desde && f <= x.hasta; });
+    return '<div class="plan-pend-row">' +
+      '<div class="plan-pend-top"><span>' + escapeHtml(t.desc || "Trabajo") + '</span><span>' + fmt(t.monto) + '</span></div>' +
+      '<div class="plan-pend-bot"><select data-plan-pend="' + t.id + '" aria-label="Mes de facturación de ' + escapeHtml(t.desc || "trabajo") + '">' +
+        meses12.map(function(m){ return '<option value="' + m + '"' + (m===ym?' selected':'') + '>Facturar en ' + planMesLabel(m) + '</option>'; }).join("") +
+      '</select><small>' + (r ? 'Entra en la recategorización de ' + r.nombre.toLowerCase() : 'Fuera de las próximas dos recategorizaciones') + '</small></div>' +
+    '</div>';
+  }).join("") : '<div class="empty">No tenés trabajos extra pendientes.</div>';
+
+  // simulaciones
+  var sm = document.getElementById("sim-mes");
+  if(!sm.options.length) sm.innerHTML = meses12.map(function(m){ return '<option value="' + m + '">' + planMesLabel(m) + '</option>'; }).join("");
+  var sims = state.mono.sims || [];
+  document.getElementById("plan-sims").innerHTML = sims.map(function(s){
+    return '<div class="item"><div class="item-top"><div class="item-desc">' + escapeHtml(s.desc || "Simulación") + '</div><div class="item-amount">' + fmt(s.monto) + '</div></div>' +
+      '<div class="item-meta"><span class="item-date">' + planMesLabel(s.mes) + '</span><button class="btn btn-ghost btn-sm btn-danger" style="margin-left:auto" data-sim-del="' + s.id + '">Quitar</button></div></div>';
+  }).join("");
+}
+
+(function initPlanificador(){
+  document.getElementById("mono-vistas").addEventListener("click", function(ev){
+    var b = ev.target.closest("[data-vista]"); if(!b) return;
+    this.querySelectorAll("[data-vista]").forEach(function(x){ x.classList.toggle("active", x === b); });
+    document.getElementById("mono-v-control").hidden = b.dataset.vista !== "control";
+    document.getElementById("mono-v-plan").hidden = b.dataset.vista !== "plan";
+    if(b.dataset.vista === "plan") renderPlanificador();
+  });
+  document.getElementById("plan-inc-pend").addEventListener("change", renderPlanificador);
+  document.getElementById("plan-inc-sim").addEventListener("change", renderPlanificador);
+  document.getElementById("plan-pend").addEventListener("change", function(ev){
+    var sel = ev.target.closest("[data-plan-pend]"); if(!sel) return;
+    if(!state.mono.planPend) state.mono.planPend = {};
+    state.mono.planPend[sel.dataset.planPend] = sel.value;
+    save(); renderPlanificador();
+  });
+  document.getElementById("sim-add").addEventListener("click", function(){
+    var monto = parseFloat(document.getElementById("sim-monto").value);
+    if(!monto || monto <= 0) return;
+    if(!state.mono.sims) state.mono.sims = [];
+    state.mono.sims.push({ id:uid(), desc:document.getElementById("sim-desc").value.trim(), monto:monto, mes:document.getElementById("sim-mes").value });
+    document.getElementById("sim-desc").value = ""; document.getElementById("sim-monto").value = "";
+    save(); renderPlanificador();
+  });
+  document.getElementById("plan-sims").addEventListener("click", function(ev){
+    var b = ev.target.closest("[data-sim-del]"); if(!b) return;
+    state.mono.sims = (state.mono.sims || []).filter(function(s){ return s.id !== b.dataset.simDel; });
+    save(); renderPlanificador();
+  });
+})();
+
 function renderAll(){
   renderBalances();
   renderPendingStrip();
@@ -2781,6 +3053,7 @@ function renderAll(){
   renderUsd();
   renderMono();
   renderAnalisis();
+  if(!document.getElementById("mono-v-plan").hidden) renderPlanificador();
 }
 
 document.getElementById("r-fecha").value = todayISO();
