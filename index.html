@@ -170,6 +170,16 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
 
 .empty{text-align:center;color:var(--muted);font-size:.84rem;padding:22px 8px}
 
+/* ítems del Resumen que llevan a su pestaña */
+.goto{cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:12px;transition:background .12s}
+.goto:active,.goto-row:active{background:var(--surface-2)}
+@media (hover:hover){ .goto:hover{background:var(--surface-2)} }
+.goto:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.plus-card.goto{padding-left:10px;padding-right:10px;margin:0 -10px}
+.goto .plus-card-head::after{content:"";width:7px;height:7px;border-right:1.5px solid var(--muted);border-top:1.5px solid var(--muted);transform:rotate(45deg);flex:0 0 auto;margin-left:2px}
+.goto-row{border-radius:8px;margin:0 -6px;padding-left:6px;padding-right:6px}
+@media (hover:hover){ .goto-row:hover{background:var(--bg)} }
+
 /* análisis */
 .ana-leyenda{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--muted);margin:10px 0 6px}
 .ana-dot{width:9px;height:9px;border-radius:3px;display:inline-block}
@@ -273,7 +283,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
   <div class="screen-area" id="screen-area">
 
   <div class="panel active" id="panel-resumen">
-  <div class="hero-card">
+  <div class="hero-card goto" data-goto="analisis" role="button" tabindex="0">
     <div class="hero-top">
       <div class="hero-top-text">
         <div class="hero-label">Proyectado (disponible + pendiente de cobrar)</div>
@@ -284,7 +294,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
     </div>
   </div>
 
-  <div class="plus-card plus-card-detail plus-mint" id="cuentas-card">
+  <div class="plus-card plus-card-detail plus-mint goto" id="cuentas-card" data-goto="movimientos" role="button" tabindex="0">
     <div class="plus-card-head">
       <div class="plus-icon">$</div>
       <div class="plus-text">
@@ -296,7 +306,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
     <div class="plus-breakdown" id="cuentas-breakdown"></div>
   </div>
 
-  <div class="plus-card plus-card-detail plus-mint" id="resumen-usd-card">
+  <div class="plus-card plus-card-detail plus-mint goto" id="resumen-usd-card" data-goto="dolares" role="button" tabindex="0">
     <div class="plus-card-head">
       <div class="plus-icon">U$</div>
       <div class="plus-text">
@@ -308,7 +318,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
     <div class="plus-breakdown" id="resumen-usd-breakdown"></div>
   </div>
 
-  <div class="plus-card plus-card-detail" id="pendiente-card">
+  <div class="plus-card plus-card-detail goto" id="pendiente-card" data-goto="rendiciones" role="button" tabindex="0">
     <div class="plus-card-head">
       <div class="plus-icon">+</div>
       <div class="plus-text">
@@ -318,9 +328,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
       <div class="value" id="pendiente-valor">$0</div>
     </div>
     <div class="plus-breakdown">
-      <div class="plus-row"><span>Trabajos extra</span><span id="pendiente-extras">$0</span></div>
-      <div class="plus-row"><span>Presentado</span><span id="pendiente-esperando">$0</span></div>
-      <div class="plus-row"><span>Pendiente</span><span id="pendiente-aprobado">$0</span></div>
+      <div class="plus-row goto-row" data-goto="extras"><span>Trabajos extra</span><span id="pendiente-extras">$0</span></div>
+      <div class="plus-row goto-row" data-goto="rendiciones" data-filtro="enviado"><span>Presentado</span><span id="pendiente-esperando">$0</span></div>
+      <div class="plus-row goto-row" data-goto="rendiciones" data-filtro="pendiente"><span>Pendiente</span><span id="pendiente-aprobado">$0</span></div>
     </div>
   </div>
   </div>
@@ -2053,6 +2063,30 @@ document.querySelectorAll(".nav-btn[data-tab]").forEach(function(btn){
   });
 });
 document.getElementById("nav-config").addEventListener("click", openSettingsModal);
+
+// --- tocar un ítem del Resumen lleva a su pestaña ---
+function irATab(tab, filtro){
+  var btn = document.querySelector('.nav-btn[data-tab="'+tab+'"]');
+  if(!btn) return;
+  btn.click();
+  if(tab === "rendiciones" && filtro){
+    var chip = document.querySelector('#r-filters [data-filter="'+filtro+'"]');
+    if(chip) chip.click();
+    var disc = document.getElementById("r-disclosure");
+    if(disc && !disc.classList.contains("open")) document.getElementById("r-disclosure-btn").click();
+  }
+}
+document.getElementById("panel-resumen").addEventListener("click", function(ev){
+  var el = ev.target.closest(".goto-row") || ev.target.closest(".goto");
+  if(!el) return;
+  irATab(el.dataset.goto, el.dataset.filtro);
+});
+document.getElementById("panel-resumen").addEventListener("keydown", function(ev){
+  if(ev.key !== "Enter" && ev.key !== " ") return;
+  var el = ev.target.closest(".goto"); if(!el) return;
+  ev.preventDefault(); irATab(el.dataset.goto);
+});
+
 
 // --- disclosures (todo colapsado por defecto para que entre en pantalla) ---
 [
