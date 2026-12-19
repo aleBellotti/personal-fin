@@ -259,6 +259,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
     <div class="form-row"><label for="auth-pass">Contraseña</label><input id="auth-pass" type="password" autocomplete="current-password"></div>
     <p class="auth-error" id="auth-error"></p>
     <button class="btn btn-primary" id="auth-submit" style="margin-top:6px">Ingresar</button>
+    <div class="auth-switch" style="margin-top:10px"><button id="auth-reset-btn" type="button" style="font-weight:500">¿Olvidaste tu contraseña?</button></div>
     <div class="auth-switch">
       <span id="auth-switch-text">¿No tenés cuenta?</span>
       <button id="auth-switch-btn" type="button">Crear cuenta</button>
@@ -2598,10 +2599,28 @@ switchBtn.addEventListener("click", function(){
   errorEl.textContent = "";
 });
 
+
+document.getElementById("auth-reset-btn").addEventListener("click", function(){
+  var email = emailInput.value.trim();
+  errorEl.style.color = "";
+  if(!email){ errorEl.textContent = "Escribí tu email arriba y volvé a tocar \"¿Olvidaste tu contraseña?\"."; emailInput.focus(); return; }
+  var btn = this; btn.disabled = true;
+  firebase.auth().languageCode = "es";
+  firebase.auth().sendPasswordResetEmail(email).then(function(){
+    errorEl.style.color = "var(--good)";
+    errorEl.textContent = "Listo. Si " + email + " tiene una cuenta, te llegó un email para crear una contraseña nueva. Revisá también la carpeta de spam.";
+  }).catch(function(err){
+    errorEl.textContent = err.code === "auth/invalid-email" ? "Ese email no es válido." :
+      err.code === "auth/too-many-requests" ? "Hiciste muchos intentos. Esperá unos minutos y probá de nuevo." :
+      "No se pudo enviar el email. Probá de nuevo.";
+  }).finally(function(){ btn.disabled = false; });
+});
+
 submitBtn.addEventListener("click", function(){
   var email = emailInput.value.trim();
   var pass = passInput.value;
   errorEl.textContent = "";
+  errorEl.style.color = "";
   if(!email || !pass){ errorEl.textContent = "Completá email y contraseña."; return; }
   submitBtn.disabled = true;
   var action = (mode === "login")
