@@ -180,6 +180,20 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
 .goto-row{border-radius:8px;margin:0 -6px;padding-left:6px;padding-right:6px}
 @media (hover:hover){ .goto-row:hover{background:var(--bg)} }
 
+/* configuración en grupos */
+.cfg-body{padding-top:4px}
+details.cfg{border-top:1px solid var(--line)}
+details.cfg:first-child{border-top:none}
+details.cfg summary{list-style:none;display:flex;align-items:center;gap:10px;padding:14px 0;cursor:pointer;font-weight:500;font-size:.95rem}
+details.cfg summary::-webkit-details-marker{display:none}
+details.cfg summary span{flex:1}
+details.cfg summary small{color:var(--muted);font-weight:400;font-size:.8rem;text-align:right;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.cfg summary::after{content:"";width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:0 0 auto}
+details.cfg[open] summary::after{transform:rotate(45deg)}
+.cfg-in{padding:0 0 16px}
+.cfg-sub{font-size:.8rem;color:var(--muted);font-weight:600;margin:14px 0 6px}
+.cfg-sub:first-child{margin-top:0}
+
 /* análisis */
 .ana-leyenda{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--muted);margin:10px 0 6px}
 .ana-dot{width:9px;height:9px;border-radius:3px;display:inline-block}
@@ -198,6 +212,14 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
 .ana-fila-top span:last-child{white-space:nowrap}
 .ana-fila-top small{color:var(--muted);font-size:.8rem}
 
+.bar-fut{position:absolute;top:0;height:100%;border-radius:0 99px 99px 0;background:repeating-linear-gradient(45deg,var(--fut,var(--warn)) 0 5px,transparent 5px 9px);opacity:.85}
+.bar-leyenda{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--muted)}
+.ana-dot.fut{margin-left:10px;background:repeating-linear-gradient(45deg,var(--muted) 0 2px,transparent 2px 4px)}
+
+.fut-row{gap:12px;align-items:flex-start}
+.fut-row span:first-child{min-width:0;color:var(--ink) !important}
+.fut-row span:last-child{white-space:nowrap}
+.fut-row small{display:block;color:var(--muted);font-size:.78rem}
 /* monotributo */
 .mono-alert{font-size:.8rem;line-height:1.45;padding:11px 13px;border-radius:10px;margin:4px 0 14px}
 .mono-alert.ok{background:var(--good-bg);color:var(--good)}
@@ -346,6 +368,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
     <div class="plus-breakdown">
       <div class="bar" style="margin:4px 0 8px"><div class="bar-fill" id="arca-bar" style="width:0%"></div></div>
       <div class="plus-row"><span>Usado del tope</span><span id="arca-pct">0%</span></div>
+      <div class="plus-row" id="arca-fut-row"><span>Con trabajos pendientes</span><span id="arca-fut">—</span></div>
       <div class="plus-row"><span>Cuota mensual a pagar</span><span id="arca-cuota">$0,00</span></div>
       <div class="plus-row"><span>Margen disponible</span><span id="arca-margen">$0,00</span></div>
       <div class="plus-row"><span>Próxima recategorización</span><span id="arca-recat">—</span></div>
@@ -715,8 +738,27 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
         <div class="ring" id="mono-ring" style="--pct:0"><span id="mono-ring-pct">0%</span></div>
       </div>
     </div>
-    <div class="bar" style="margin:-8px 0 16px"><div class="bar-fill" id="mono-bar" style="width:0%"></div></div>
+    <div class="bar" style="margin:-8px 0 6px;position:relative"><div class="bar-fill" id="mono-bar" style="width:0%"></div><div class="bar-fut" id="mono-bar-fut"></div></div>
+    <div class="bar-leyenda" id="mono-bar-ley" style="margin-bottom:16px"><span class="ana-dot" id="mono-ley-fac"></span>Facturado <span class="ana-dot fut"></span>Trabajos pendientes</div>
     <div class="mono-alert ok" id="mono-alert"></div>
+
+    <div class="plus-card plus-card-detail" id="mono-fut-card">
+      <div class="plus-card-head">
+        <div class="plus-text">
+          <div class="label">Facturación futura</div>
+          <div class="sub">Trabajos extra pendientes de facturar</div>
+        </div>
+        <div class="value" id="mono-fut-total">$0,00</div>
+      </div>
+      <div class="plus-breakdown">
+        <div id="mono-fut-list"></div>
+        <div class="plus-row" style="margin-top:6px"><span>Facturado + pendiente</span><span id="mono-fut-suma">$0,00</span></div>
+        <div class="plus-row"><span>Usado del tope</span><span id="mono-fut-pct">0%</span></div>
+        <div class="plus-row"><span>Categoría resultante</span><span id="mono-fut-cat">—</span></div>
+        <div class="plus-row"><span>Margen que quedaría</span><span id="mono-fut-margen">$0,00</span></div>
+        <div class="mono-alert" id="mono-fut-alert" style="margin:10px 0 0"></div>
+      </div>
+    </div>
 
     <div class="plus-card plus-card-detail">
       <div class="plus-card-head">
@@ -1454,52 +1496,61 @@ function openSettingsModal(){
     '<div class="modal-overlay" id="modal-overlay">' +
       '<div class="modal">' +
         '<div class="modal-head"><h3>Configuración</h3><button class="modal-close" id="modal-close">&times;</button></div>' +
-        '<div class="modal-body">' +
-          '<div class="section-title" style="margin-top:0">Tamaño de letra</div>' +
-          '<div class="seg" id="seg-letra">' +
-            '<button data-letra="normal" style="font-size:.85rem">Normal</button>' +
-            '<button data-letra="grande" style="font-size:1rem">Grande</button>' +
-            '<button data-letra="muygrande" style="font-size:1.15rem">Muy grande</button>' +
-          '</div>' +
-          '<div class="section-title" style="margin-top:14px" id="set-mono">Monotributo</div>' +
-          '<p class="hint-text">Tu condición ante ARCA. Se carga una vez, queda guardada y se respalda en tu Google Sheet.</p>' +
-          '<div class="form-row"><label for="mono-cat">Categoría</label><select id="mono-cat"></select></div>' +
-          '<div class="form-row"><label for="mono-act">Actividad</label><select id="mono-act"><option value="servicios">Servicios</option><option value="bienes">Venta de bienes</option></select></div>' +
-          '<div class="form-row"><label for="mono-pago">Qué pagás</label><select id="mono-pago">' +
-            '<option value="completa">Cuota completa</option>' +
-            '<option value="solo_impuesto">Solo impuesto integrado</option>' +
-            '<option value="sin_sipa">Impuesto + obra social</option>' +
-          '</select></div>' +
-          '<p class="hint-text" style="margin-top:-4px">Completa: impuesto, jubilación y obra social. Solo impuesto: si trabajás en relación de dependencia. Impuesto + obra social: si aportás jubilación en otro régimen.</p>' +
-          '<p class="hint-text" id="set-mono-cuota" style="margin-top:-4px"></p>' +
-          '<div class="section-title" style="margin-top:14px" id="set-clientes">Clientes (monotributo)</div>' +
-          '<p class="hint-text">Poné el nombre de cada cliente una sola vez: se usa en todas sus facturas, también en las que importes después.</p>' +
-          '<div id="mono-cli-list" style="margin-bottom:6px"></div>' +
-          '<div class="section-title" style="margin-top:14px">Cuenta</div>' +
-          '<p class="hint-text">Conectado como ' + escapeHtml(currentUser.email) + '. Tus datos se sincronizan solos entre dispositivos.</p>' +
-          '<button class="btn btn-ghost logout-row" id="logout-btn" style="width:100%">Cerrar sesión</button>' +
-          '<div class="section-title" style="margin-top:14px">Saldos iniciales</div>' +
-          '<div class="form-grid" id="set-saldos-grid"></div>' +
-          '<p class="hint-text" id="saldos-lock-note" style="margin-top:8px"></p>' +
-          '<button class="btn btn-ghost" id="btn-desbloquear" style="width:100%;margin-bottom:6px" hidden>Desbloquear para corregir</button>' +
-          '<div class="section-title" style="margin-top:6px">Respaldo de datos</div>' +
-          '<p class="hint-text">Copia espejo en tu Google Sheet: se actualiza sola 1 minuto después de cada cambio.</p>' +
-          '<div class="form-grid">' +
-            '<div class="form-row"><label>URL del Apps Script</label><input id="set-sheets-url" type="url" placeholder="https://script.google.com/macros/s/.../exec"></div>' +
-            '<div class="form-row"><label>Clave</label><input id="set-sheets-token" type="password" autocomplete="off"></div>' +
-          '</div>' +
-          '<div class="btn-row" style="margin-bottom:6px">' +
-            '<button class="btn btn-ghost" id="btn-sheets-push" style="flex:1">Respaldar ahora</button>' +
-            '<button class="btn btn-ghost" id="btn-sheets-restore" style="flex:1">Restaurar de Sheets</button>' +
-          '</div>' +
-          '<p class="hint-text" id="sheets-status"></p>' +
-          '<button class="btn btn-ghost" id="btn-descargar" style="width:100%;margin-bottom:8px">Descargar .json</button>' +
-          '<p class="hint-text" id="ultima-descarga"></p>' +
-          '<p class="hint-text">Movés tus gastos y movimientos entre dispositivos (por ejemplo, de la PC al celular) copiando y pegando este texto.</p>' +
-          '<div class="btn-row">' +
-            '<button class="btn btn-ghost" id="btn-exportar" style="flex:1">Exportar</button>' +
-            '<button class="btn btn-ghost" id="btn-importar" style="flex:1">Importar</button>' +
-          '</div>' +
+        '<div class="modal-body cfg-body">' +
+          '<details class="cfg" id="set-mono"><summary><span>Monotributo</span><small id="set-mono-sum">—</small></summary><div class="cfg-in">' +
+            '<p class="hint-text" id="set-mono-cuota"></p>' +
+            '<button class="btn btn-ghost btn-sm" id="set-mono-corregir" type="button">Corregir</button>' +
+            '<div id="set-mono-edit" hidden>' +
+              '<div class="form-row"><label for="mono-cat">Categoría</label><select id="mono-cat"></select></div>' +
+              '<div class="form-row"><label for="mono-act">Actividad</label><select id="mono-act"><option value="servicios">Servicios</option><option value="bienes">Venta de bienes</option></select></div>' +
+              '<div class="form-row"><label for="mono-pago">Qué pagás</label><select id="mono-pago">' +
+                '<option value="completa">Cuota completa</option>' +
+                '<option value="solo_impuesto">Solo impuesto integrado</option>' +
+                '<option value="sin_sipa">Impuesto + obra social</option>' +
+              '</select></div>' +
+              '<p class="hint-text">Completa: impuesto, jubilación y obra social. Solo impuesto: si trabajás en relación de dependencia. Impuesto + obra social: si aportás jubilación en otro régimen. Los cambios se guardan al momento.</p>' +
+              '<button class="btn btn-ghost btn-sm" id="set-mono-listo" type="button">Listo</button>' +
+            '</div>' +
+          '</div></details>' +
+          '<details class="cfg" id="set-clientes"><summary><span>Clientes</span><small id="set-cli-sum">—</small></summary><div class="cfg-in">' +
+            '<p class="hint-text">El nombre que pongas se usa en todas las facturas de ese CUIT.</p>' +
+            '<div id="mono-cli-list"></div>' +
+          '</div></details>' +
+          '<details class="cfg" id="set-saldos"><summary><span>Saldos iniciales</span><small id="set-saldos-sum">—</small></summary><div class="cfg-in">' +
+            '<div class="form-grid" id="set-saldos-grid"></div>' +
+            '<p class="hint-text" id="saldos-lock-note" style="margin-top:8px"></p>' +
+            '<button class="btn btn-ghost btn-sm" id="btn-desbloquear" type="button" hidden>Corregir</button>' +
+          '</div></details>' +
+          '<details class="cfg"><summary><span>Respaldo y copias</span><small id="set-resp-sum">—</small></summary><div class="cfg-in">' +
+            '<div class="cfg-sub">Google Sheets</div>' +
+            '<p class="hint-text">Copia espejo que se actualiza sola 1 minuto después de cada cambio.</p>' +
+            '<div class="form-row"><label for="set-sheets-url">URL del Apps Script</label><input id="set-sheets-url" type="url" placeholder="https://script.google.com/macros/s/.../exec"></div>' +
+            '<div class="form-row"><label for="set-sheets-token">Clave</label><input id="set-sheets-token" type="password" autocomplete="off"></div>' +
+            '<div class="btn-row" style="margin-top:0">' +
+              '<button class="btn btn-ghost btn-sm" id="btn-sheets-push" type="button" style="flex:1">Respaldar ahora</button>' +
+              '<button class="btn btn-ghost btn-sm" id="btn-sheets-restore" type="button" style="flex:1">Restaurar</button>' +
+            '</div>' +
+            '<p class="hint-text" id="sheets-status" style="margin-top:8px"></p>' +
+            '<div class="cfg-sub">Archivo</div>' +
+            '<button class="btn btn-ghost btn-sm" id="btn-descargar" type="button" style="width:100%">Descargar copia (.json)</button>' +
+            '<p class="hint-text" id="ultima-descarga" style="margin-top:6px"></p>' +
+            '<div class="cfg-sub">Pasar a otro dispositivo</div>' +
+            '<div class="btn-row" style="margin-top:0">' +
+              '<button class="btn btn-ghost btn-sm" id="btn-exportar" type="button" style="flex:1">Exportar</button>' +
+              '<button class="btn btn-ghost btn-sm" id="btn-importar" type="button" style="flex:1">Importar</button>' +
+            '</div>' +
+          '</div></details>' +
+          '<details class="cfg"><summary><span>Tamaño de letra</span><small id="set-letra-sum">—</small></summary><div class="cfg-in">' +
+            '<div class="seg" id="seg-letra">' +
+              '<button data-letra="normal" type="button" style="font-size:.85rem">Normal</button>' +
+              '<button data-letra="grande" type="button" style="font-size:1rem">Grande</button>' +
+              '<button data-letra="muygrande" type="button" style="font-size:1.15rem">Muy grande</button>' +
+            '</div>' +
+          '</div></details>' +
+          '<details class="cfg"><summary><span>Cuenta</span><small>' + escapeHtml(currentUser.email) + '</small></summary><div class="cfg-in">' +
+            '<p class="hint-text">Tus datos se sincronizan solos entre dispositivos.</p>' +
+            '<button class="btn btn-ghost btn-sm logout-row" id="logout-btn" type="button" style="width:100%">Cerrar sesión</button>' +
+          '</div></details>' +
         '</div>' +
         '<div class="modal-foot">' +
           '<button class="btn btn-ghost" id="modal-cancel" style="flex:1">Cancelar</button>' +
@@ -1516,13 +1567,19 @@ function openSettingsModal(){
     document.getElementById("set-"+a.id).value = state.settings[a.settingsKey] || 0;
   });
 
+  (function(){
+    var tot = ACCOUNTS.reduce(function(t,a){ return t + (Number(state.settings[a.settingsKey])||0); }, 0);
+    document.getElementById("set-saldos-sum").textContent = state.settings.saldosBloqueados ? "Fijados · " + fmt(tot) : "Sin fijar";
+    document.getElementById("set-resp-sum").textContent = getSheetsCfg() ? "Sheets conectado" : "Sheets sin conectar";
+    var l = letraActual(); document.getElementById("set-letra-sum").textContent = l === "grande" ? "Grande" : l === "muygrande" ? "Muy grande" : "Normal";
+  })();
   // saldos iniciales: fijos una vez guardados, se corrigen solo desbloqueando
   var locked = !!state.settings.saldosBloqueados;
   function applyLockUi(){
     ACCOUNTS.forEach(function(a){ document.getElementById("set-"+a.id).disabled = locked; });
     document.getElementById("btn-desbloquear").hidden = !locked;
     document.getElementById("saldos-lock-note").textContent = locked
-      ? "🔒 Saldos fijados" + (state.settings.saldosFijadosEn ? " el " + state.settings.saldosFijadosEn : "") + ". Desbloqueá solo para corregir un error."
+      ? "Fijados" + (state.settings.saldosFijadosEn ? " el " + state.settings.saldosFijadosEn : "") + ". Tocá Corregir solo si hay un error."
       : "Al guardar, los saldos iniciales quedan fijos.";
   }
   applyLockUi();
@@ -2257,7 +2314,11 @@ function monoProximaRecat(){
   });
   document.getElementById("mono-cond-cambiar").addEventListener("click", function(){
     openSettingsModal();
-    setTimeout(function(){ var t = document.getElementById("set-mono"); if(t) t.scrollIntoView({block:"start"}); }, 50);
+    setTimeout(function(){ var t = document.getElementById("set-mono"); if(t){ t.open = true; t.scrollIntoView({block:"start"}); } }, 50);
+  });
+  document.addEventListener("click", function(ev){
+    if(ev.target.id === "set-mono-corregir"){ document.getElementById("set-mono-edit").hidden = false; ev.target.hidden = true; }
+    else if(ev.target.id === "set-mono-listo"){ document.getElementById("set-mono-edit").hidden = true; document.getElementById("set-mono-corregir").hidden = false; }
   });
 
   document.getElementById("f-add").addEventListener("click", function(){
@@ -2417,13 +2478,15 @@ function renderClientes(desde){
     }
   }
   // lista editable (solo si Configuración está abierta)
+  var csum = document.getElementById("set-cli-sum");
+  if(csum) csum.textContent = lista.length ? lista.length + (lista.length === 1 ? " cliente" : " clientes") + (sinNombre.length ? " · " + sinNombre.length + " sin nombre" : "") : "Ninguno";
   var el = document.getElementById("mono-cli-list");
   if(!el) return;
   if(!lista.length){ el.innerHTML = '<div class="empty">Cuando importes facturas desde ARCA, acá aparecen tus clientes.</div>'; return; }
   el.innerHTML = lista.map(function(x){
     var nom = state.mono.clientes[x.cuit] || "";
     return '<div class="form-row" style="margin-bottom:10px">' +
-      '<label for="cli-'+x.cuit+'">CUIT '+impCuit(x.cuit)+' · '+x.n+' factura'+(x.n===1?'':'s')+' · '+maskFmt(x.total12)+' en 12 meses</label>' +
+      '<label for="cli-'+x.cuit+'">CUIT '+impCuit(x.cuit)+' · '+x.n+' factura'+(x.n===1?'':'s')+'</label>' +
       '<input id="cli-'+x.cuit+'" type="text" data-cli-cuit="'+x.cuit+'" value="'+escapeHtml(nom)+'" placeholder="Nombre del cliente"'+(nom?'':' style="border-color:var(--warn)"')+'>' +
     '</div>';
   }).join("");
@@ -2437,7 +2500,7 @@ document.addEventListener("change", function(ev){
 });
 document.getElementById("mono-cli-ir").addEventListener("click", function(){
   openSettingsModal();
-  setTimeout(function(){ var t = document.getElementById("set-clientes"); if(t) t.scrollIntoView({block:"start"}); }, 50);
+  setTimeout(function(){ var t = document.getElementById("set-clientes"); if(t){ t.open = true; t.scrollIntoView({block:"start"}); } }, 50);
 });
 
 
@@ -2462,13 +2525,14 @@ function renderMono(){
   var act = state.mono.actividad === "bienes" ? "bienes" : "servicios";
   if(document.getElementById("mono-act")) document.getElementById("mono-act").value = act;
   var pago = state.mono.pago || "completa";
-  if(document.getElementById("mono-pago")) document.getElementById("mono-pago").value = pago;
   var nomPago = { completa:"Cuota completa", solo_impuesto:"Solo impuesto integrado", sin_sipa:"Impuesto + obra social" }[pago];
+  if(document.getElementById("mono-pago")) document.getElementById("mono-pago").value = pago;
   document.getElementById("mono-condicion").textContent = "Categoría " + cat + " · " + (act === "bienes" ? "Venta de bienes" : "Servicios") + " · " + nomPago;
+  var sms = document.getElementById("set-mono-sum"); if(sms) sms.textContent = "Cat. " + cat + " · " + (act === "bienes" ? "Bienes" : "Servicios");
   var partes = monoPartes(cat, act, pago), cuota = partes.total;
   document.getElementById("mono-c-imp").textContent = fmt(partes.imp);
   var scq = document.getElementById("set-mono-cuota");
-  if(scq) scq.textContent = "Cuota mensual con esta condición: " + fmt(partes.total) + " (valores desde ago 2026).";
+  if(scq) scq.textContent = "Categoría " + cat + " · " + (act === "bienes" ? "venta de bienes" : "servicios") + " · " + nomPago.toLowerCase() + ". Cuota mensual: " + fmt(partes.total) + (state.mono.condicionActualizada ? ". Actualizado el " + fmtDate(state.mono.condicionActualizada) : "") + ".";
   document.getElementById("mono-c-sipa").textContent = fmt(partes.sipa);
   document.getElementById("mono-c-os").textContent = fmt(partes.os);
   document.getElementById("mono-c-sipa-row").hidden = pago !== "completa";
@@ -2538,6 +2602,38 @@ function renderMono(){
     '</div>';
   }).join("") : '<div class="empty">Todavía no cargaste facturas.</div>';
 
+
+  // facturación futura: trabajos extra pendientes
+  var pend = state.trabajos.filter(function(t){ return t.estado === "pendiente"; })
+    .sort(function(a,b){ return (a.fecha||"").localeCompare(b.fecha||""); });
+  var totPend = pend.reduce(function(t,x){ return t + (Number(x.monto)||0); }, 0);
+  var conPend = total + totPend, pctFut = tope > 0 ? conPend / tope * 100 : 0;
+  var catFut = monoCategoriaPara(conPend), colFut = colorAvance(pctFut, "subeMal");
+  document.getElementById("mono-fut-card").hidden = !pend.length;
+  document.getElementById("mono-bar-ley").hidden = !pend.length || pct >= 100;
+  var bf = document.getElementById("mono-bar-fut");
+  bf.style.left = pct + "%";
+  bf.style.width = Math.max(0, Math.min(100, Math.round(pctFut)) - pct) + "%";
+  bf.style.setProperty("--fut", colFut);
+  document.getElementById("mono-ley-fac").style.background = colMono;
+  document.getElementById("mono-fut-total").textContent = maskFmt(totPend);
+  document.getElementById("mono-fut-list").innerHTML = pend.map(function(t){
+    return '<div class="plus-row fut-row"><span>'+escapeHtml(t.desc || "Trabajo")+(t.fecha ? '<small>Acordado el '+fmtDate(t.fecha)+'</small>' : '')+'</span><span>'+fmt(t.monto)+'</span></div>';
+  }).join("");
+  document.getElementById("mono-fut-suma").textContent = maskFmt(conPend);
+  var fp = document.getElementById("mono-fut-pct"); fp.textContent = Math.round(pctFut) + "%"; fp.style.color = colFut; fp.style.fontWeight = "600";
+  document.getElementById("mono-fut-cat").textContent = catFut ? catFut : "Excede el régimen";
+  var mf = tope - conPend;
+  document.getElementById("mono-fut-margen").textContent = mf < 0 ? "Excedido " + fmt(-mf) : fmt(mf);
+  document.getElementById("mono-fut-margen").style.color = mf < 0 ? "var(--bad)" : "";
+  var fa = document.getElementById("mono-fut-alert");
+  if(!catFut){ fa.className = "mono-alert bad"; fa.textContent = "Con lo pendiente superarías el tope máximo del monotributo. Consultalo con tu contador antes de facturar."; }
+  else if(pctFut > 100){ fa.className = "mono-alert bad"; fa.textContent = "Si facturás lo pendiente quedás en la categoría " + catFut + ". Cuota: " + fmt(monoCuota(catFut, act)) + " por mes (hoy " + fmt(cuota) + ")."; }
+  else if(pctFut >= 80){ fa.className = "mono-alert warn"; fa.textContent = "Con lo pendiente llegás al " + Math.round(pctFut) + "% del tope de la " + cat + ". Te quedarían " + fmt(mf) + "."; }
+  else { fa.className = "mono-alert ok"; fa.textContent = "Con lo pendiente seguís dentro de la categoría " + cat + "."; }
+  var arf = document.getElementById("arca-fut");
+  document.getElementById("arca-fut-row").hidden = !pend.length;
+  arf.textContent = Math.round(pctFut) + "% · Cat. " + (catFut || "—"); arf.style.color = colFut; arf.style.fontWeight = "600";
   renderClientes(desde);
   document.getElementById("mono-tabla").innerHTML = MONO_TOPES.map(function(t){
     return '<tr'+(t[0]===cat?' class="actual"':'')+'><td>Categoría '+t[0]+'</td><td>'+fmt(t[1])+'<br><small style="color:var(--muted);font-weight:400">cuota '+fmt(monoCuota(t[0], act))+'</small></td></tr>';
@@ -2701,6 +2797,7 @@ document.addEventListener("click",function(ev){
   if(l==="normal") document.documentElement.removeAttribute("data-letra");
   else document.documentElement.setAttribute("data-letra",l);
   marcarLetra();
+  var sl = document.getElementById("set-letra-sum"); if(sl) sl.textContent = l === "grande" ? "Grande" : l === "muygrande" ? "Muy grande" : "Normal";
 });
 new MutationObserver(function(){ marcarLetra(); if(document.getElementById("mono-cat") && !document.getElementById("mono-cat").options.length) renderMono(); if(document.getElementById("mono-cli-list") && !document.getElementById("mono-cli-list").childElementCount) renderClientes(); }).observe(document.getElementById("modal-root"),{childList:true});
 
