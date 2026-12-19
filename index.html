@@ -170,6 +170,24 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
 
 .empty{text-align:center;color:var(--muted);font-size:.84rem;padding:22px 8px}
 
+/* análisis */
+.ana-leyenda{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--muted);margin:10px 0 6px}
+.ana-dot{width:9px;height:9px;border-radius:3px;display:inline-block}
+.ana-dot.gas{margin-left:10px}
+.ana-dot.ing,.ana-b.ing,.bar-fill.ing{background:var(--good)}
+.ana-dot.gas,.ana-b.gas,.bar-fill.gas{background:var(--muted)}
+.ana-mes{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px 0}
+.ana-mes-l{font-size:.8rem;color:var(--muted);text-transform:capitalize}
+.ana-mes-bars{display:flex;flex-direction:column;gap:3px}
+.ana-b{height:7px;border-radius:99px;min-width:2px}
+.ana-mes-v{font-size:.8rem;font-variant-numeric:tabular-nums;color:var(--good);white-space:nowrap}
+.ana-mes-v.neg{color:var(--bad)}
+.ana-fila{padding:8px 0}
+.ana-fila-top{display:flex;justify-content:space-between;gap:10px;font-size:.88rem;margin-bottom:6px;font-variant-numeric:tabular-nums}
+.ana-fila-top span:first-child{min-width:0;overflow-wrap:anywhere}
+.ana-fila-top span:last-child{white-space:nowrap}
+.ana-fila-top small{color:var(--muted);font-size:.8rem}
+
 /* monotributo */
 .mono-alert{font-size:.8rem;line-height:1.45;padding:11px 13px;border-radius:10px;margin:4px 0 14px}
 .mono-alert.ok{background:var(--good-bg);color:var(--good)}
@@ -590,6 +608,74 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
   </div>
 
 
+  <div class="panel" id="panel-analisis">
+    <div class="filters" id="ana-periodos">
+      <button class="filter-chip active" data-per="mes">Este mes</button>
+      <button class="filter-chip" data-per="mesant">Mes anterior</button>
+      <button class="filter-chip" data-per="3m">3 meses</button>
+      <button class="filter-chip" data-per="12m">12 meses</button>
+    </div>
+
+    <div class="hero-card">
+      <div class="hero-label" id="ana-res-label">Resultado del mes</div>
+      <div class="hero-value" id="ana-res">$0,00</div>
+      <div class="hero-sub">Entró <span id="ana-ing">$0,00</span> · Salió <span id="ana-gas">$0,00</span></div>
+    </div>
+
+    <div class="plus-card plus-card-detail">
+      <div class="plus-card-head">
+        <div class="plus-text">
+          <div class="label">Ingresos vs. gastos</div>
+          <div class="sub">Últimos 6 meses</div>
+        </div>
+      </div>
+      <div class="ana-leyenda"><span class="ana-dot ing"></span>Ingresos <span class="ana-dot gas"></span>Gastos</div>
+      <div id="ana-meses"></div>
+    </div>
+
+    <div class="plus-card plus-card-detail">
+      <div class="plus-card-head">
+        <div class="plus-text">
+          <div class="label">En qué se fue la plata</div>
+          <div class="sub">Gastos agrupados por descripción</div>
+        </div>
+        <div class="value" id="ana-gas2">$0,00</div>
+      </div>
+      <div id="ana-top"></div>
+    </div>
+
+    <div class="plus-card plus-card-detail">
+      <div class="plus-card-head">
+        <div class="plus-text">
+          <div class="label">De dónde vino la plata</div>
+          <div class="sub">Ingresos del período</div>
+        </div>
+        <div class="value" id="ana-ing2">$0,00</div>
+      </div>
+      <div id="ana-fuentes"></div>
+    </div>
+
+    <div class="plus-card plus-card-detail">
+      <div class="plus-card-head">
+        <div class="plus-text">
+          <div class="label">Gastos por cuenta</div>
+          <div class="sub">Desde dónde pagaste</div>
+        </div>
+      </div>
+      <div id="ana-cuentas"></div>
+    </div>
+
+    <div class="plus-card plus-card-detail">
+      <div class="plus-card-head">
+        <div class="plus-text">
+          <div class="label">Gastos de trabajo</div>
+          <div class="sub">Rendiciones del período, no cuentan como gasto propio</div>
+        </div>
+        <div class="value" id="ana-rend">$0,00</div>
+      </div>
+      <div id="ana-rend-cat"></div>
+    </div>
+  </div>
   <div class="panel" id="panel-monotributo">
     <div class="hero-card">
       <div class="hero-top">
@@ -695,6 +781,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
     </button>
     <button class="nav-btn" data-tab="dolares" data-title="Dólares" data-tag="ahorro en USD" aria-label="Dólares" title="Dólares">
       <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v12M15 9.5c0-1.4-1.3-2.5-3-2.5s-3 1.1-3 2.5 1.3 2.5 3 2.5 3 1.1 3 2.5-1.3 2.5-3 2.5-3-1.1-3-2.5"></path></svg>
+    </button>
+    <button class="nav-btn" data-tab="analisis" data-title="Análisis" data-tag="gastos e ingresos" aria-label="Análisis" title="Análisis">
+      <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>
     </button>
     <button class="nav-btn" data-tab="monotributo" data-title="Monotributo" data-tag="control de facturación ARCA" aria-label="Monotributo" title="Monotributo">
       <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8M8 17h5"></path></svg>
@@ -2105,6 +2194,125 @@ function renderMono(){
   }).join("");
 }
 
+// --- análisis de gastos e ingresos (en pesos) ---
+var anaPeriodo = "mes";
+function anaMesKey(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); }
+function anaRango(per){
+  var hoy = new Date(), y = hoy.getFullYear(), m = hoy.getMonth();
+  function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+  var desde, hasta = iso(hoy), etiqueta, meses = 1;
+  if(per === "mesant"){ desde = iso(new Date(y,m-1,1)); hasta = iso(new Date(y,m,0)); etiqueta = "Resultado del mes anterior"; }
+  else if(per === "3m"){ desde = iso(new Date(y,m-2,1)); etiqueta = "Resultado de los últimos 3 meses"; meses = 3; }
+  else if(per === "12m"){ desde = iso(new Date(y,m-11,1)); etiqueta = "Resultado de los últimos 12 meses"; meses = 12; }
+  else { desde = iso(new Date(y,m,1)); etiqueta = "Resultado del mes"; }
+  return { desde:desde, hasta:hasta, etiqueta:etiqueta, meses:meses };
+}
+function anaMovs(desde, hasta){
+  var gastos = [], ingresos = [], reintegros = 0;
+  state.movements.forEach(function(mv){
+    var f = mv.fecha || ""; if(f < desde || f > hasta) return;
+    var amt = Number(mv.monto)||0;
+    if(mv.tipo === "gasto") gastos.push(mv);
+    else if(mv.tipo === "deposito_externo") ingresos.push(mv);
+    else if(mv.tipo === "cobro_rendicion") reintegros += amt;
+  });
+  return { gastos:gastos, ingresos:ingresos, reintegros:reintegros };
+}
+function anaSuma(arr){ return arr.reduce(function(s,x){ return s + (Number(x.monto)||0); }, 0); }
+function anaFila(label, monto, total, extra, clase){
+  var pct = total > 0 ? Math.round(monto / total * 100) : 0;
+  return '<div class="ana-fila"><div class="ana-fila-top"><span>'+escapeHtml(label)+(extra ? ' <small>'+escapeHtml(extra)+'</small>' : '')+'</span><span>'+maskFmt(monto)+' <small>'+pct+'%</small></span></div>' +
+    '<div class="bar"><div class="bar-fill'+(clase?' '+clase:'')+'" style="width:'+pct+'%"></div></div></div>';
+}
+
+(function initAnalisis(){
+  document.getElementById("ana-periodos").addEventListener("click", function(ev){
+    var b = ev.target.closest("[data-per]"); if(!b) return;
+    anaPeriodo = b.dataset.per;
+    this.querySelectorAll("[data-per]").forEach(function(x){ x.classList.toggle("active", x === b); });
+    renderAnalisis();
+  });
+})();
+
+function renderAnalisis(){
+  var r = anaRango(anaPeriodo);
+  var d = anaMovs(r.desde, r.hasta);
+  var tg = anaSuma(d.gastos), ti = anaSuma(d.ingresos), res = ti - tg;
+
+  document.getElementById("ana-res-label").textContent = r.etiqueta;
+  var resEl = document.getElementById("ana-res");
+  resEl.textContent = (res > 0 ? "+ " : res < 0 ? "− " : "") + maskFmt(Math.abs(res));
+  resEl.style.color = res < 0 ? "var(--bad)" : res > 0 ? "var(--good)" : "";
+  document.getElementById("ana-ing").textContent = maskFmt(ti);
+  document.getElementById("ana-gas").textContent = maskFmt(tg);
+  document.getElementById("ana-gas2").textContent = maskFmt(tg);
+  document.getElementById("ana-ing2").textContent = maskFmt(ti);
+
+  // últimos 6 meses
+  var hoy = new Date(), meses = [];
+  for(var i=5;i>=0;i--){ meses.push(new Date(hoy.getFullYear(), hoy.getMonth()-i, 1)); }
+  var datos = meses.map(function(dm){
+    var k = anaMesKey(dm), g = 0, ing = 0;
+    state.movements.forEach(function(mv){
+      if((mv.fecha||"").slice(0,7) !== k) return;
+      if(mv.tipo === "gasto") g += Number(mv.monto)||0;
+      else if(mv.tipo === "deposito_externo") ing += Number(mv.monto)||0;
+    });
+    return { label: dm.toLocaleDateString("es-AR",{month:"short"}).replace(".",""), g:g, i:ing };
+  });
+  var max = Math.max.apply(null, datos.map(function(x){ return Math.max(x.g, x.i); }).concat([1]));
+  document.getElementById("ana-meses").innerHTML = datos.map(function(x){
+    var dif = x.i - x.g;
+    return '<div class="ana-mes"><span class="ana-mes-l">'+x.label+'</span>' +
+      '<div class="ana-mes-bars"><div class="ana-b ing" style="width:'+(x.i/max*100)+'%"></div><div class="ana-b gas" style="width:'+(x.g/max*100)+'%"></div></div>' +
+      '<span class="ana-mes-v'+(dif<0?' neg':'')+'">'+(x.i||x.g ? (dif>=0?'+':'−')+maskFmt(Math.abs(dif)) : '—')+'</span></div>';
+  }).join("");
+
+  // gastos agrupados por descripción
+  var grupos = {};
+  d.gastos.forEach(function(mv){
+    var nombre = (mv.desc || "Sin descripción").trim();
+    var k = nombre.toLowerCase();
+    if(!grupos[k]) grupos[k] = { nombre:nombre, monto:0, n:0 };
+    grupos[k].monto += Number(mv.monto)||0; grupos[k].n++;
+  });
+  var lista = Object.keys(grupos).map(function(k){ return grupos[k]; }).sort(function(a,b){ return b.monto - a.monto; });
+  var top = lista.slice(0,8), resto = lista.slice(8);
+  var html = top.map(function(gr){ return anaFila(gr.nombre, gr.monto, tg, gr.n > 1 ? gr.n+" veces" : "", "gas"); }).join("");
+  if(resto.length) html += anaFila("Otros ("+resto.length+")", anaSuma(resto), tg, "", "gas");
+  if(r.meses > 1 && tg > 0) html += '<div class="plus-row" style="margin-top:6px"><span>Promedio por mes</span><span>'+maskFmt(tg / r.meses)+'</span></div>';
+  document.getElementById("ana-top").innerHTML = html || '<div class="empty">Sin gastos en este período.</div>';
+
+  // ingresos por fuente
+  var deTrabajos = anaSuma(d.ingresos.filter(function(mv){ return mv.trabajoId; }));
+  var otros = ti - deTrabajos;
+  var fh = "";
+  if(deTrabajos) fh += anaFila("Trabajos extra cobrados", deTrabajos, ti, "", "ing");
+  if(otros) fh += anaFila("Otros depósitos", otros, ti, "", "ing");
+  if(r.meses > 1 && ti > 0) fh += '<div class="plus-row" style="margin-top:6px"><span>Promedio por mes</span><span>'+maskFmt(ti / r.meses)+'</span></div>';
+  if(d.reintegros) fh += '<div class="plus-row"><span>Reintegros de rendiciones (no suman)</span><span>'+maskFmt(d.reintegros)+'</span></div>';
+  document.getElementById("ana-fuentes").innerHTML = fh || '<div class="empty">Sin ingresos en este período.</div>';
+
+  // gastos por cuenta
+  var porCuenta = ACCOUNTS.map(function(a){
+    return { label:a.label, monto: anaSuma(d.gastos.filter(function(mv){ return mv.cuenta === a.id; })) };
+  }).filter(function(x){ return x.monto > 0; }).sort(function(a,b){ return b.monto - a.monto; });
+  document.getElementById("ana-cuentas").innerHTML = porCuenta.length
+    ? porCuenta.map(function(x){ return anaFila(x.label, x.monto, tg, "", ""); }).join("")
+    : '<div class="empty">Sin gastos en este período.</div>';
+
+  // rendiciones del período por categoría
+  var rend = state.expenses.filter(function(e){ return e.fecha >= r.desde && e.fecha <= r.hasta; });
+  var tr = anaSuma(rend);
+  document.getElementById("ana-rend").textContent = maskFmt(tr);
+  var cats = {};
+  rend.forEach(function(e){ var c = e.categoria || "Otros"; cats[c] = (cats[c]||0) + (Number(e.monto)||0); });
+  var pend = anaSuma(rend.filter(function(e){ return e.estado !== "pagado"; }));
+  var rh = Object.keys(cats).sort(function(a,b){ return cats[b]-cats[a]; }).map(function(c){ return anaFila(c, cats[c], tr, "", ""); }).join("");
+  if(tr) rh += '<div class="plus-row" style="margin-top:6px"><span>Todavía sin cobrar</span><span style="color:var(--warn)">'+maskFmt(pend)+'</span></div>';
+  document.getElementById("ana-rend-cat").innerHTML = rh || '<div class="empty">Sin rendiciones en este período.</div>';
+}
+
 function renderAll(){
   renderBalances();
   renderPendingStrip();
@@ -2113,6 +2321,7 @@ function renderAll(){
   renderTrabajos();
   renderUsd();
   renderMono();
+  renderAnalisis();
 }
 
 document.getElementById("r-fecha").value = todayISO();
