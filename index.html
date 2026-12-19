@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rendiciones</title>
+<script>try{var t=localStorage.getItem("rendiciones_tema");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <style>
 /* estética minimalista: fondo plano, separadores finos, un solo acento,
    color solo para estados (cobrado / pendiente / alerta). Claro y oscuro según el sistema. */
@@ -27,16 +28,23 @@
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
-  :root{
+  :root:not([data-theme="light"]){
     --bg:#0e0f10; --surface:#151718; --surface-2:#1c1e20; --ink:#eceeef; --muted:#8d9296; --line:#24272a;
     --mint:#eceeef; --mint-ink:#0e0f10; --mint-dim:#24272a; --accent:#4cc79a;
     --warn:#e0a550; --warn-bg:#2a2216; --bad:#ec8a7c; --bad-bg:#2b1b18; --good:#4cc79a; --good-bg:#14261f;
     color-scheme:dark;
   }
 }
+:root[data-theme="dark"]{
+    --bg:#0e0f10; --surface:#151718; --surface-2:#1c1e20; --ink:#eceeef; --muted:#8d9296; --line:#24272a;
+    --mint:#eceeef; --mint-ink:#0e0f10; --mint-dim:#24272a; --accent:#4cc79a;
+    --warn:#e0a550; --warn-bg:#2a2216; --bad:#ec8a7c; --bad-bg:#2b1b18; --good:#4cc79a; --good-bg:#14261f;
+    color-scheme:dark;
+}
 html{font-size:17px}
 @media (max-width:380px){ html{font-size:15.5px} }
 *{box-sizing:border-box}
+[hidden]{display:none !important}
 html,body{height:100%}
 body{background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;margin:0;width:100%;overflow-x:hidden;-webkit-font-smoothing:antialiased}
 h1,h2,h3{font-weight:600;margin:0}
@@ -229,9 +237,12 @@ h1,h2,h3{font-weight:600;margin:0}
       <h1 id="screen-title">Resumen</h1>
       <span class="tag" id="screen-tag">finanzas personales</span>
     </div>
+    <div style="display:flex;gap:2px;flex:0 0 auto">
+    <button class="settings-btn" id="toggle-tema" aria-label="Cambiar tema" title="Tema"><svg id="tema-icon" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg></button>
     <button class="settings-btn" id="toggle-privacidad" aria-label="Mostrar/ocultar importes">
       <svg id="eye-icon" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
     </button>
+    </div>
   </div>
 
   <div class="screen-area" id="screen-area">
@@ -661,7 +672,7 @@ h1,h2,h3{font-weight:600;margin:0}
   </div>
 </div>
 
-<div class="bottom-nav">
+<div class="bottom-nav" id="bottom-nav" hidden>
   <div class="bottom-nav-inner">
     <button class="nav-btn active" data-tab="resumen" data-title="Resumen" data-tag="finanzas personales" aria-label="Resumen" title="Resumen">
       <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect></svg>
@@ -2103,6 +2114,38 @@ function updateEyeIcon(){
     ? '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.3 21.3 0 0 1 5.06-6.06M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.3 21.3 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><path d="M1 1l22 22"></path>'
     : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>';
 }
+
+// --- tema: automático (sistema) / claro / oscuro ---
+(function(){
+  var KEY="rendiciones_tema", orden=["auto","light","dark"];
+  var nombres={auto:"Tema: automático",light:"Tema: claro",dark:"Tema: oscuro"};
+  var iconos={
+    auto:'<circle cx="12" cy="12" r="9"></circle><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"></path>',
+    light:'<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>',
+    dark:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>'
+  };
+  function actual(){ try{ var t=localStorage.getItem(KEY); return (t==="light"||t==="dark")?t:"auto"; }catch(e){ return "auto"; } }
+  function aplicar(t){
+    if(t==="auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme",t);
+    document.getElementById("tema-icon").innerHTML=iconos[t];
+    var b=document.getElementById("toggle-tema"); b.title=nombres[t]; b.setAttribute("aria-label",nombres[t]);
+  }
+  aplicar(actual());
+  document.getElementById("toggle-tema").addEventListener("click",function(){
+    var t=orden[(orden.indexOf(actual())+1)%orden.length];
+    try{ localStorage.setItem(KEY,t); }catch(e){}
+    aplicar(t);
+    showTemaToast(nombres[t]);
+  });
+  var toastT=null;
+  function showTemaToast(txt){
+    var el=document.getElementById("tema-toast");
+    if(!el){ el=document.createElement("div"); el.id="tema-toast"; el.style.cssText="position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:.78rem;padding:8px 14px;border-radius:999px;z-index:60;pointer-events:none"; document.body.appendChild(el); }
+    el.textContent=txt; el.style.opacity="1";
+    clearTimeout(toastT); toastT=setTimeout(function(){ el.style.opacity="0"; },1400);
+  }
+})();
 updateEyeIcon();
 
 document.getElementById("toggle-privacidad").addEventListener("click", function(){
@@ -2207,6 +2250,7 @@ firebase.auth().onAuthStateChanged(function(user){
   if(user){
     authWrap.hidden = true;
     appWrap.hidden = false;
+    document.getElementById("bottom-nav").hidden = false;
     if(!appStarted){
       appStarted = true;
       initApp(user);
@@ -2215,6 +2259,7 @@ firebase.auth().onAuthStateChanged(function(user){
     appStarted = false;
     authWrap.hidden = false;
     appWrap.hidden = true;
+    document.getElementById("bottom-nav").hidden = true;
     emailInput.value = "";
     passInput.value = "";
   }
