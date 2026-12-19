@@ -1140,13 +1140,26 @@ ACCOUNTS.forEach(function(a){ if(state.settings[a.settingsKey]===undefined) stat
 
 // color del avance: "subeMal" (monotributo: verde → ámbar → rojo) o "subeBien" (resumen: rojo → ámbar → verde)
 function colorAvance(pct, modo){
-  var p = Math.max(0, Math.min(100, pct)) / 100;
-  if(modo === "subeBien") p = 1 - p;
-  // tono: 145 (verde) hasta 0.6 → 38 (ámbar) hasta 0.85 → 0 (rojo) en 1
-  var h = p <= .6 ? 145 - (145-38) * (p/.6) : p <= .85 ? 38 - 18 * ((p-.6)/.25) : 20 - 20 * ((p-.85)/.15);
+  // tramos con colores bien distintos. "subeMal": más es peor (monotributo). "subeBien": más es mejor (resumen).
   var oscuro = document.documentElement.getAttribute("data-theme") === "dark" ||
     (document.documentElement.getAttribute("data-theme") !== "light" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
-  return "hsl(" + Math.round(h) + " " + (oscuro ? "65% 58%" : "72% 36%") + ")";
+  var P = oscuro
+    ? { verde:"#4ade80", lima:"#a3e635", amarillo:"#facc15", naranja:"#fb923c", rojo:"#f87171", bordo:"#e879f9" }
+    : { verde:"#15803d", lima:"#65a30d", amarillo:"#ca8a04", naranja:"#ea580c", rojo:"#dc2626", bordo:"#9d174d" };
+  var p = Number(pct) || 0;
+  if(modo === "subeBien"){
+    if(p >= 90) return P.verde;
+    if(p >= 75) return P.lima;
+    if(p >= 50) return P.amarillo;
+    if(p >= 25) return P.naranja;
+    return P.rojo;
+  }
+  if(p > 100) return P.bordo;
+  if(p >= 90) return P.rojo;
+  if(p >= 75) return P.naranja;
+  if(p >= 50) return P.amarillo;
+  if(p >= 25) return P.lima;
+  return P.verde;
 }
 
 // --- balance calculation ---
