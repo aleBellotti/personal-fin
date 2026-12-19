@@ -63,6 +63,9 @@ h1,h2,h3{font-weight:600;margin:0}
 .settings-btn:hover{background:var(--surface-2);color:var(--ink)}
 .settings-btn.active{color:var(--ink)}
 .screen-area{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:96px}
+/* barra de desplazamiento oculta (se sigue desplazando con dedo, rueda o touchpad) */
+html,body,.screen-area,.filters,.modal{scrollbar-width:none;-ms-overflow-style:none}
+html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,.filters::-webkit-scrollbar,.modal::-webkit-scrollbar{display:none;width:0;height:0}
 
 /* nav inferior: barra plana con línea superior */
 .bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;background:var(--bg);border-top:1px solid var(--line);padding:6px 12px calc(6px + env(safe-area-inset-bottom,0px))}
