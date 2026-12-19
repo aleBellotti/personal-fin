@@ -1464,12 +1464,13 @@ function openSettingsModal(){
           '<div class="section-title" style="margin-top:14px" id="set-mono">Monotributo</div>' +
           '<p class="hint-text">Tu condición ante ARCA. Se carga una vez, queda guardada y se respalda en tu Google Sheet.</p>' +
           '<div class="form-row"><label for="mono-cat">Categoría</label><select id="mono-cat"></select></div>' +
-          '<div class="form-row"><label for="mono-act">Actividad</label><select id="mono-act"><option value="servicios">Locaciones y prestaciones de servicios</option><option value="bienes">Venta de cosas muebles</option></select></div>' +
+          '<div class="form-row"><label for="mono-act">Actividad</label><select id="mono-act"><option value="servicios">Servicios</option><option value="bienes">Venta de bienes</option></select></div>' +
           '<div class="form-row"><label for="mono-pago">Qué pagás</label><select id="mono-pago">' +
-            '<option value="completa">Cuota completa (impuesto + jubilación + obra social)</option>' +
-            '<option value="solo_impuesto">Solo impuesto integrado (trabajo en relación de dependencia)</option>' +
-            '<option value="sin_sipa">Impuesto + obra social (aporto jubilación en otro régimen)</option>' +
+            '<option value="completa">Cuota completa</option>' +
+            '<option value="solo_impuesto">Solo impuesto integrado</option>' +
+            '<option value="sin_sipa">Impuesto + obra social</option>' +
           '</select></div>' +
+          '<p class="hint-text" style="margin-top:-4px">Completa: impuesto, jubilación y obra social. Solo impuesto: si trabajás en relación de dependencia. Impuesto + obra social: si aportás jubilación en otro régimen.</p>' +
           '<p class="hint-text" id="set-mono-cuota" style="margin-top:-4px"></p>' +
           '<div class="section-title" style="margin-top:14px" id="set-clientes">Clientes (monotributo)</div>' +
           '<p class="hint-text">Poné el nombre de cada cliente una sola vez: se usa en todas sus facturas, también en las que importes después.</p>' +
