@@ -346,6 +346,7 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
     <div class="plus-breakdown">
       <div class="bar" style="margin:4px 0 8px"><div class="bar-fill" id="arca-bar" style="width:0%"></div></div>
       <div class="plus-row"><span>Usado del tope</span><span id="arca-pct">0%</span></div>
+      <div class="plus-row"><span>Cuota mensual a pagar</span><span id="arca-cuota">$0,00</span></div>
       <div class="plus-row"><span>Margen disponible</span><span id="arca-margen">$0,00</span></div>
       <div class="plus-row"><span>Próxima recategorización</span><span id="arca-recat">—</span></div>
     </div>
@@ -720,6 +721,20 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
     <div class="plus-card plus-card-detail">
       <div class="plus-card-head">
         <div class="plus-text">
+          <div class="label">Cuota mensual a pagar</div>
+          <div class="sub" id="mono-cuota-sub">Categoría A · servicios</div>
+        </div>
+        <div class="value" id="mono-cuota">$0,00</div>
+      </div>
+      <div class="plus-breakdown">
+        <div class="plus-row"><span>Vencimiento</span><span id="mono-venc">20 de cada mes</span></div>
+        <div class="plus-row" id="mono-cuota-nueva-row"><span id="mono-cuota-nueva-l">Si te recategorizás</span><span id="mono-cuota-nueva">—</span></div>
+      </div>
+    </div>
+
+    <div class="plus-card plus-card-detail">
+      <div class="plus-card-head">
+        <div class="plus-text">
           <div class="label">Margen disponible</div>
           <div class="sub">Lo que podés facturar sin pasarte de categoría</div>
         </div>
@@ -738,6 +753,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
       <div class="form-row" style="margin:0">
         <label for="mono-cat">Mi categoría actual</label>
         <select id="mono-cat"></select>
+      </div>
+      <div class="form-row" style="margin:12px 0 0">
+        <label for="mono-act">Actividad</label>
+        <select id="mono-act"><option value="servicios">Servicios</option><option value="bienes">Venta de bienes</option></select>
       </div>
     </div>
 
@@ -787,11 +806,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
       </div>
     </div>
 
-    <div class="card" id="mono-cli-hint-card">
-      <p class="hint-text" id="mono-cli-hint" style="margin:0"></p>
-      <button class="btn btn-ghost btn-sm" id="mono-cli-ir" style="margin-top:10px">Ir a Clientes</button>
-    </div>
-
     <div class="disclosure" id="mono-disclosure">
       <button class="disclosure-btn" id="mono-disclosure-btn">
         <span>Ver facturas <span class="count" id="mono-count"></span></span>
@@ -802,13 +816,18 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
 
     <div class="disclosure" id="mono-tabla-disclosure">
       <button class="disclosure-btn" id="mono-tabla-disclosure-btn">
-        <span>Topes por categoría <span class="count">vigentes desde ago 2026</span></span>
+        <span>Topes y cuotas por categoría <span class="count">vigentes desde ago 2026</span></span>
         <span class="chev"></span>
       </button>
       <div class="disclosure-body">
-        <p class="hint-text">Ingresos brutos anuales máximos. ARCA los actualiza cada semestre (febrero y agosto); cuando salgan los nuevos hay que actualizarlos acá.</p>
+        <p class="hint-text">Ingresos brutos anuales máximos y cuota mensual total (impuesto integrado, jubilación y obra social). ARCA los actualiza cada semestre (febrero y agosto); cuando salgan los nuevos hay que actualizarlos acá.</p>
         <table class="mono-table" id="mono-tabla"></table>
       </div>
+    </div>
+
+    <div class="card" id="mono-cli-hint-card">
+      <p class="hint-text" id="mono-cli-hint" style="margin:0"></p>
+      <button class="btn btn-ghost btn-sm" id="mono-cli-ir" style="margin-top:10px">Ir a Clientes</button>
     </div>
   </div>
 
@@ -890,7 +909,7 @@ function fmtUsd(n){
   return "US$" + v.toLocaleString("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
 
-function defaultMono(){ return { categoria: "A", facturas: [], clientes: {} }; }
+function defaultMono(){ return { categoria: "A", actividad: "servicios", facturas: [], clientes: {} }; }
 var state = { expenses: [], movements: [], trabajos: [], usd: defaultUsd(), mono: defaultMono(), settings: defaultSettings(), seeded:false };
 
 // --- persistencia en Firestore (1 documento por usuario), con caché local
@@ -2170,6 +2189,13 @@ document.getElementById("panel-resumen").addEventListener("keydown", function(ev
 
 // --- monotributo: control de facturación de los últimos 12 meses (ARCA) ---
 // topes anuales de ingresos brutos vigentes desde agosto 2026 (actualizar cada semestre)
+// cuota mensual total (impuesto integrado + SIPA + obra social) vigente desde agosto 2026: [servicios, venta de bienes]
+var MONO_CUOTAS = {
+  A:[49527.18,49527.18], B:[56379.08,56379.08], C:[66020.12,64530.58], D:[84612.93,82564.81],
+  E:[119811.45,108267.51], F:[150784.21,129930.65], G:[230312.94,158815.05], H:[522706.68,317895.01],
+  I:[963747.86,474992.78], J:[1167299.76,580793.69], K:[1614446.04,702103.24]
+};
+function monoCuota(cat, act){ var c = MONO_CUOTAS[cat]; return c ? c[act === "bienes" ? 1 : 0] : 0; }
 var MONO_TOPES = [
   ["A", 12009410.45], ["B", 17595182.74], ["C", 24670494.31], ["D", 30628651.43],
   ["E", 36028231.33], ["F", 45151659.41], ["G", 53995798.87], ["H", 81924660.37],
@@ -2199,6 +2225,7 @@ function monoProximaRecat(){
   var sel = document.getElementById("mono-cat");
   sel.innerHTML = MONO_TOPES.map(function(t){ return '<option value="'+t[0]+'">Categoría '+t[0]+'</option>'; }).join("");
   sel.addEventListener("change", function(){ state.mono.categoria = this.value; save(); renderMono(); });
+  document.getElementById("mono-act").addEventListener("change", function(){ state.mono.actividad = this.value; save(); renderMono(); });
 
   document.getElementById("f-add").addEventListener("click", function(){
     var cliente = document.getElementById("f-cliente").value.trim();
@@ -2397,6 +2424,14 @@ function renderMono(){
   var catReal = monoCategoriaPara(total);
 
   document.getElementById("mono-cat").value = cat;
+  var act = state.mono.actividad === "bienes" ? "bienes" : "servicios";
+  document.getElementById("mono-act").value = act;
+  var cuota = monoCuota(cat, act);
+  document.getElementById("mono-cuota").textContent = fmt(cuota);
+  document.getElementById("mono-cuota-sub").textContent = "Categoría " + cat + " · " + (act === "bienes" ? "venta de bienes" : "servicios") + " · valores desde ago 2026";
+  var hoyD = new Date(), vto = new Date(hoyD.getFullYear(), hoyD.getMonth(), 20);
+  if(hoyD.getDate() > 20) vto = new Date(hoyD.getFullYear(), hoyD.getMonth()+1, 20);
+  document.getElementById("mono-venc").textContent = "Próximo: " + vto.toLocaleDateString("es-AR",{day:"numeric",month:"long"});
   document.getElementById("mono-cat-label").textContent = cat;
   document.getElementById("mono-total").textContent = maskFmt(total);
   document.getElementById("mono-tope").textContent = fmt(tope);
@@ -2422,6 +2457,13 @@ function renderMono(){
   document.getElementById("mono-prom-tope").textContent = fmt(tope / 12);
   document.getElementById("mono-mes").textContent = fmt(mes);
   document.getElementById("mono-cat-real").textContent = catReal ? catReal : "Excede el régimen";
+  var rowNueva = document.getElementById("mono-cuota-nueva-row");
+  if(catReal && catReal !== cat){
+    rowNueva.hidden = false;
+    document.getElementById("mono-cuota-nueva-l").textContent = "Cuota en categoría " + catReal + " (según lo facturado)";
+    document.getElementById("mono-cuota-nueva").textContent = fmt(monoCuota(catReal, act));
+  } else rowNueva.hidden = true;
+  document.getElementById("arca-cuota").textContent = fmt(cuota);
   document.getElementById("mono-recat").textContent = monoProximaRecat();
 
   var alert = document.getElementById("mono-alert");
@@ -2452,7 +2494,7 @@ function renderMono(){
 
   renderClientes(desde);
   document.getElementById("mono-tabla").innerHTML = MONO_TOPES.map(function(t){
-    return '<tr'+(t[0]===cat?' class="actual"':'')+'><td>Categoría '+t[0]+'</td><td>'+fmt(t[1])+'</td></tr>';
+    return '<tr'+(t[0]===cat?' class="actual"':'')+'><td>Categoría '+t[0]+'</td><td>'+fmt(t[1])+'<br><small style="color:var(--muted);font-weight:400">cuota '+fmt(monoCuota(t[0], act))+'</small></td></tr>';
   }).join("");
 }
 
