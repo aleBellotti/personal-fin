@@ -5,164 +5,189 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rendiciones</title>
 <style>
-/* layout: estética fintech oscura (negro + verde menta), home con hero mint
-   y nav inferior fija tipo app nativa (Rendiciones / Movimientos / Config) */
+/* estética minimalista: fondo plano, separadores finos, un solo acento,
+   color solo para estados (cobrado / pendiente / alerta). Claro y oscuro según el sistema. */
 :root{
-  --bg:#0a0c0b;
-  --surface:#161918;
-  --surface-2:#1e2221;
-  --ink:#f4f6f3;
-  --muted:#868d87;
-  --line:#272b29;
-  --mint:#27e69f;
-  --mint-ink:#06201a;
-  --mint-dim:#163228;
-  --warn:#e8b65f;
-  --warn-bg:#2c2416;
-  --bad:#ef8b7d;
-  --bad-bg:#2c1c18;
-  --good:#27e69f;
-  --good-bg:#102a21;
-  color-scheme:dark;
+  --bg:#f7f7f5;
+  --surface:#ffffff;
+  --surface-2:#f1f1ee;
+  --ink:#16181a;
+  --muted:#6b6f73;
+  --line:#e6e6e2;
+  --mint:#16181a;          /* acento principal = tinta (botones, activo) */
+  --mint-ink:#ffffff;
+  --mint-dim:#e9e9e5;
+  --accent:#0f8a5f;        /* verde solo para montos positivos */
+  --warn:#a8650c;
+  --warn-bg:#fbf3e6;
+  --bad:#b4372a;
+  --bad-bg:#fbecea;
+  --good:#0f8a5f;
+  --good-bg:#e8f5ef;
+  color-scheme:light;
 }
-html{font-size:18px}
-@media (max-width:380px){ html{font-size:16px} }
-@media (min-width:600px){ html{font-size:17px} }
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0e0f10; --surface:#151718; --surface-2:#1c1e20; --ink:#eceeef; --muted:#8d9296; --line:#24272a;
+    --mint:#eceeef; --mint-ink:#0e0f10; --mint-dim:#24272a; --accent:#4cc79a;
+    --warn:#e0a550; --warn-bg:#2a2216; --bad:#ec8a7c; --bad-bg:#2b1b18; --good:#4cc79a; --good-bg:#14261f;
+    color-scheme:dark;
+  }
+}
+html{font-size:17px}
+@media (max-width:380px){ html{font-size:15.5px} }
 *{box-sizing:border-box}
 html,body{height:100%}
-body{background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;margin:0;width:100%;overflow-x:hidden}
-h1,h2,h3{font-weight:700;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;margin:0;width:100%;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-weight:600;margin:0}
 
-.wrap{max-width:560px;margin:0 auto;padding:0 16px;padding-block-start:calc(12px + env(safe-area-inset-top,0px));height:100%;height:100dvh;display:flex;flex-direction:column}
-.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:10px;flex:0 0 auto}
-.topbar h1{font-size:1.3rem;font-weight:800;line-height:1.15;letter-spacing:-.01em}
-.topbar .tag{font-size:.76rem;color:var(--muted)}
-.settings-btn{flex:0 0 auto;border:none;background:var(--surface);width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink)}
+.wrap{max-width:540px;margin:0 auto;padding:0 20px;padding-block-start:calc(18px + env(safe-area-inset-top,0px));height:100%;height:100dvh;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:18px;gap:10px;flex:0 0 auto}
+.topbar h1{font-size:1.45rem;font-weight:600;letter-spacing:-.02em;line-height:1.1}
+.topbar .tag{font-size:.74rem;color:var(--muted)}
+.settings-btn{flex:0 0 auto;border:none;background:transparent;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted)}
 .settings-btn svg{width:19px;height:19px;stroke:currentColor;fill:none}
-.settings-btn.active{color:var(--mint)}
-.screen-area{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:88px}
+.settings-btn:hover{background:var(--surface-2);color:var(--ink)}
+.settings-btn.active{color:var(--ink)}
+.screen-area{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:96px}
 
-/* nav inferior fija */
-.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,transparent,var(--bg) 30%)}
-.bottom-nav-inner{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:7px;width:100%;max-width:520px;box-shadow:0 10px 30px -10px rgba(0,0,0,.6)}
-.nav-btn{flex:1;display:flex;align-items:center;justify-content:center;border:none;background:transparent;padding:11px 2px;border-radius:14px;color:var(--muted);cursor:pointer;min-width:0}
-.nav-btn svg{width:21px;height:21px;stroke:currentColor;fill:none}
-.nav-btn.active{color:var(--mint-ink);background:var(--mint)}
+/* nav inferior: barra plana con línea superior */
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;background:var(--bg);border-top:1px solid var(--line);padding:6px 12px calc(6px + env(safe-area-inset-bottom,0px))}
+.bottom-nav-inner{display:flex;gap:2px;width:100%;max-width:520px}
+.nav-btn{flex:1;display:flex;align-items:center;justify-content:center;border:none;background:transparent;padding:12px 2px;border-radius:10px;color:var(--muted);cursor:pointer;min-width:0;position:relative}
+.nav-btn svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7}
+.nav-btn.active{color:var(--ink)}
+.nav-btn.active::after{content:"";position:absolute;top:2px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--ink)}
 
 .panel{display:none}
 .panel.active{display:block}
 
-.disclosure{border:1px solid var(--line);border-radius:18px;background:var(--surface);margin-bottom:12px;overflow:hidden}
-.disclosure-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border:none;background:transparent;padding:14px 16px;font-size:.9rem;font-weight:700;color:var(--ink);cursor:pointer;font-family:inherit;text-align:left}
-.disclosure-btn .count{color:var(--muted);font-weight:500;font-size:.78rem}
-.disclosure-btn .chev{width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s ease;flex:0 0 auto}
+/* bloques plegables: filas de lista, sin caja */
+.disclosure{border-top:1px solid var(--line);margin:0}
+.disclosure:last-child{border-bottom:1px solid var(--line)}
+.disclosure-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border:none;background:transparent;padding:16px 2px;font-size:.92rem;font-weight:500;color:var(--ink);cursor:pointer;font-family:inherit;text-align:left}
+.disclosure-btn .count{color:var(--muted);font-weight:400;font-size:.8rem}
+.disclosure-btn .chev{width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform .15s ease;flex:0 0 auto}
 .disclosure.open .disclosure-btn .chev{transform:rotate(45deg)}
-.disclosure-body{display:none;border-top:1px solid var(--line);padding:4px 12px 10px}
+.disclosure-body{display:none;padding:2px 2px 18px}
 .disclosure.open .disclosure-body{display:block}
 
-/* --- hero: tarjeta con anillo de progreso, acento menta --- */
-.hero-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px 16px;margin-bottom:8px}
-.hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+/* hero: número grande, sin tarjeta */
+.hero-card{padding:4px 0 22px}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-end;gap:14px}
 .hero-top-text{min-width:0;flex:1}
-.hero-label{font-size:.7rem;color:var(--muted);margin-bottom:3px}
-.hero-value{font-family:'JetBrains Mono',monospace;font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em;color:var(--ink);overflow-wrap:break-word}
-.hero-sub{font-size:1rem;font-weight:700;color:var(--mint);margin-top:4px;font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
-.ring{position:relative;width:54px;height:54px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center}
-.ring::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--mint) calc(var(--pct,0) * 1%), var(--surface-2) 0)}
-.ring::after{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--surface)}
-.ring span{position:relative;font-size:.68rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
-/* --- tarjetas de cuenta --- */
-.plus-card{display:flex;align-items:center;gap:11px;background:var(--warn-bg);border:1px solid var(--warn);border-radius:16px;padding:12px 14px;margin-bottom:14px}
-.plus-icon{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:var(--warn);color:var(--bg);font-weight:800;font-size:1rem;display:flex;align-items:center;justify-content:center}
+.hero-label{font-size:.74rem;color:var(--muted);margin-bottom:6px}
+.hero-value{font-family:'Inter',sans-serif;font-size:2.15rem;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:var(--ink);overflow-wrap:break-word;line-height:1.05}
+.hero-sub{font-size:.82rem;font-weight:400;color:var(--muted);margin-top:8px;font-variant-numeric:tabular-nums}
+.hero-sub span{color:var(--ink);font-weight:500}
+.ring{position:relative;width:46px;height:46px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center}
+.ring::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--ink) calc(var(--pct,0) * 1%), var(--line) 0)}
+.ring::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--bg)}
+.ring span{position:relative;z-index:1;font-size:.66rem;font-weight:500;font-variant-numeric:tabular-nums;color:var(--muted)}
+
+/* tarjetas de resumen -> secciones con encabezado y filas */
+.plus-card{display:flex;align-items:center;gap:12px;background:transparent;border:none;border-top:1px solid var(--line);border-radius:0;padding:16px 2px;margin:0}
+.plus-icon{display:none}
 .plus-text{flex:1;min-width:0}
-.plus-text .label{font-size:.82rem;font-weight:700;color:var(--warn)}
-.plus-text .sub{font-size:.68rem;color:var(--muted);margin-top:1px}
-.plus-card .value{font-family:'JetBrains Mono',monospace;font-size:1.05rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--warn);flex:0 0 auto}
+.plus-text .label{font-size:.9rem;font-weight:500;color:var(--ink)}
+.plus-text .sub{font-size:.72rem;color:var(--muted);margin-top:2px}
+.plus-card .value{font-size:1.02rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);flex:0 0 auto}
 .plus-card-detail{flex-direction:column;align-items:stretch;gap:0}
-.plus-card-head{display:flex;align-items:center;gap:11px}
-.plus-breakdown{border-top:1px solid var(--warn);margin-top:10px;padding-top:9px;opacity:.85}
-.plus-row{display:flex;justify-content:space-between;font-size:.76rem;color:var(--warn);padding:2px 0;font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
-.plus-row span:first-child{font-family:'Inter',sans-serif;color:var(--muted)}
-.plus-mint{background:var(--good-bg);border-color:var(--mint)}
-.plus-mint .plus-icon{background:var(--mint);color:var(--mint-ink)}
-.plus-mint .plus-text .label{color:var(--mint)}
-.plus-mint .value{color:var(--mint)}
-.plus-mint .plus-breakdown{border-top-color:var(--mint)}
-.plus-mint .plus-row{color:var(--mint)}
+.plus-card-head{display:flex;align-items:center;gap:12px}
+.plus-breakdown{margin-top:10px;padding-top:0}
+.plus-row{display:flex;justify-content:space-between;font-size:.82rem;color:var(--ink);padding:5px 0;font-variant-numeric:tabular-nums}
+.plus-row span:first-child{color:var(--muted)}
+.plus-mint .value{color:var(--ink)}
+#pendiente-card .value,#extras-pendiente-card .value{color:var(--warn)}
 
-.objetivo-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.objetivo-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .objetivo-nums{display:flex;align-items:baseline;gap:8px;min-width:0}
-.objetivo-nums span:first-child{font-family:'JetBrains Mono',monospace;font-size:1.1rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
-.objetivo-pct{font-size:.78rem;color:var(--mint);font-weight:700}
-.bar{height:7px;border-radius:99px;background:var(--surface-2);overflow:hidden}
-.bar-fill{height:100%;border-radius:99px;background:var(--mint)}
+.objetivo-nums span:first-child{font-size:1.1rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.objetivo-pct{font-size:.78rem;color:var(--muted);font-weight:500}
+.bar{height:4px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar-fill{height:100%;border-radius:99px;background:var(--ink)}
+.bar-fill.warn{background:var(--warn)}
+.bar-fill.bad{background:var(--bad)}
 
-.pending-strip{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto}
-.pending-chip{flex:0 0 auto;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-size:.7rem;color:var(--muted);display:flex;gap:6px;align-items:center}
-.pending-chip b{font-family:'JetBrains Mono',monospace;color:var(--ink)}
+.section-title{font-size:.72rem;color:var(--muted);margin:22px 0 6px;font-weight:500}
 
-.section-title{font-size:.76rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px;font-weight:700}
+.card{background:transparent;border:none;border-top:1px solid var(--line);border-radius:0;padding:16px 2px;margin:0}
+.card h2{font-size:.9rem;font-weight:500;margin-bottom:12px}
 
-.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
-.card h2{font-size:.96rem;margin-bottom:10px}
-
-.form-row{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
-.form-row label{font-size:.72rem;color:var(--muted);font-weight:600}
-.form-row input,.form-row select{font-family:inherit;font-size:1rem;padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);width:100%}
+.form-row{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.form-row label{font-size:.72rem;color:var(--muted);font-weight:500}
+.form-row input,.form-row select{font-family:inherit;font-size:1rem;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);width:100%;outline:none}
+.form-row input:focus,.form-row select:focus{border-color:var(--ink)}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.checkbox-row{display:flex;align-items:center;gap:9px;margin-bottom:10px;cursor:pointer;font-size:.95rem}
-.checkbox-row input{width:19px;height:19px;accent-color:var(--mint);flex:0 0 auto;cursor:pointer}
-.btn{border:none;border-radius:999px;padding:13px 16px;font-size:.92rem;font-weight:700;cursor:pointer;font-family:inherit}
-.btn-primary{background:var(--mint);color:var(--mint-ink);width:100%}
-.btn-ghost{background:var(--surface-2);border:none;color:var(--ink)}
-.btn-sm{padding:8px 12px;font-size:.78rem}
+.checkbox-row{display:flex;align-items:center;gap:9px;margin-bottom:12px;cursor:pointer;font-size:.9rem}
+.checkbox-row input{width:18px;height:18px;accent-color:var(--ink);flex:0 0 auto;cursor:pointer}
+.btn{border:none;border-radius:10px;padding:13px 16px;font-size:.9rem;font-weight:500;cursor:pointer;font-family:inherit}
+.btn-primary{background:var(--ink);color:var(--bg);width:100%}
+.btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.btn-ghost:hover{background:var(--surface-2)}
+.btn-sm{padding:7px 11px;font-size:.76rem;border-radius:8px}
 .btn-danger{color:var(--bad)}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 
-.filters{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px}
-.filter-chip{flex:0 0 auto;border:none;background:var(--surface-2);color:var(--muted);border-radius:999px;padding:7px 13px;font-size:.75rem;cursor:pointer;font-weight:600}
-.filter-chip.active{background:var(--mint);color:var(--mint-ink)}
+.filters{display:flex;gap:4px;overflow-x:auto;margin-bottom:8px;padding-bottom:2px}
+.filter-chip{flex:0 0 auto;border:none;background:transparent;color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.76rem;cursor:pointer;font-weight:500;font-family:inherit}
+.filter-chip.active{background:var(--surface-2);color:var(--ink)}
 
-.item{border:1px solid var(--line);border-radius:16px;padding:13px 15px;margin-bottom:8px;background:var(--surface-2)}
-.item-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
-.item-desc{font-weight:700;font-size:.92rem;min-width:0;overflow-wrap:break-word}
-.item-amount{font-family:'JetBrains Mono',monospace;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
-.item-meta{display:flex;gap:8px;align-items:center;margin-top:7px;flex-wrap:wrap}
+/* ítems: filas separadas por línea, sin caja */
+.item{border:none;border-bottom:1px solid var(--line);border-radius:0;padding:13px 0;margin:0;background:transparent}
+.item:last-child{border-bottom:none}
+.item-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.item-desc{font-weight:500;font-size:.9rem;min-width:0;overflow-wrap:break-word}
+.item-amount{font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:.92rem}
+.item-meta{display:flex;gap:8px;align-items:center;margin-top:5px;flex-wrap:wrap}
 .item-date{font-size:.72rem;color:var(--muted)}
-.pill{font-size:.68rem;font-weight:700;letter-spacing:.02em;padding:4px 10px;border-radius:999px}
-.pill-cargado{background:var(--surface);color:var(--muted)}
-.pill-enviado{background:var(--warn-bg);color:var(--warn)}
-.pill-pendiente{background:var(--warn-bg);color:var(--warn)}
-.pill-pagado{background:var(--good-bg);color:var(--good)}
-.pill-tipo{background:var(--surface);color:var(--muted)}
-.item-code{font-family:'JetBrains Mono',monospace;font-size:.72rem;color:var(--muted)}
+.pill{font-size:.68rem;font-weight:500;padding:0;border-radius:0;background:none !important;display:inline-flex;align-items:center;gap:5px}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill-cargado{color:var(--muted)}
+.pill-enviado{color:var(--warn)}
+.pill-pendiente{color:var(--warn)}
+.pill-pagado{color:var(--good)}
+.pill-tipo{color:var(--muted)}
+.pill-tipo::before{display:none}
+.item-code{font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--muted)}
 .item-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
 
-.empty{text-align:center;color:var(--muted);font-size:.85rem;padding:24px 8px}
+.empty{text-align:center;color:var(--muted);font-size:.84rem;padding:22px 8px}
 
-.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;animation:modal-fade .14s ease}
-.modal{background:var(--surface);border:1px solid var(--line);border-radius:22px;width:100%;max-width:360px;max-height:85vh;overflow-y:auto;box-shadow:0 24px 60px -12px rgba(0,0,0,.6);animation:modal-pop .16s cubic-bezier(.2,.8,.3,1)}
-.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px;border-bottom:1px solid var(--line)}
-.modal-head h3{font-size:1.02rem}
+/* monotributo */
+.mono-alert{font-size:.8rem;line-height:1.45;padding:11px 13px;border-radius:10px;margin:4px 0 14px}
+.mono-alert.ok{background:var(--good-bg);color:var(--good)}
+.mono-alert.warn{background:var(--warn-bg);color:var(--warn)}
+.mono-alert.bad{background:var(--bad-bg);color:var(--bad)}
+.mono-table{width:100%;border-collapse:collapse;font-size:.8rem;font-variant-numeric:tabular-nums}
+.mono-table td{padding:7px 0;border-bottom:1px solid var(--line)}
+.mono-table td:last-child{text-align:right}
+.mono-table tr.actual td{font-weight:600}
+.mono-table tr.actual td:first-child::after{content:" · tu categoría";font-weight:400;color:var(--muted)}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;animation:modal-fade .14s ease}
+.modal{background:var(--surface);border:1px solid var(--line);border-radius:16px;width:100%;max-width:360px;max-height:85vh;overflow-y:auto;box-shadow:0 20px 50px -16px rgba(0,0,0,.35);animation:modal-pop .16s cubic-bezier(.2,.8,.3,1)}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px 6px}
+.modal-head h3{font-size:1rem;font-weight:600}
 .modal-close{border:none;background:transparent;color:var(--muted);width:30px;height:30px;border-radius:8px;cursor:pointer;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:1.1rem;line-height:1}
 .modal-close:hover{background:var(--surface-2);color:var(--ink)}
-.modal-body{padding:18px 20px}
-.modal-foot{display:flex;gap:8px;padding:16px 20px;border-top:1px solid var(--line)}
-.hint-text{font-size:.78rem;color:var(--muted);line-height:1.4;margin:0 0 10px}
+.modal-body{padding:12px 20px}
+.modal-foot{display:flex;gap:8px;padding:8px 20px 20px}
+.hint-text{font-size:.78rem;color:var(--muted);line-height:1.45;margin:0 0 12px}
 .hint-text.warn-text{color:var(--warn)}
 .export-textarea{width:100%;height:120px;resize:vertical;font-family:'JetBrains Mono',monospace;font-size:.72rem;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
-.copy-feedback{margin-top:8px;text-align:center;font-size:.8rem;color:var(--good);font-weight:700}
+.copy-feedback{margin-top:8px;text-align:center;font-size:.8rem;color:var(--good);font-weight:500}
 @keyframes modal-fade{from{opacity:0}to{opacity:1}}
 @keyframes modal-pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.modal-overlay,.modal{animation:none}}
 @media (max-width:360px){
-  .hero-value{font-size:1.85rem}
+  .hero-value{font-size:1.8rem}
   .form-grid{grid-template-columns:1fr}
 }
 </style>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 
 <style>
 .auth-wrap{max-width:360px;margin:0 auto;padding:60px 16px}
@@ -546,6 +571,93 @@ h1,h2,h3{font-weight:700;margin:0}
     </div>
   </div>
 
+
+  <div class="panel" id="panel-monotributo">
+    <div class="hero-card">
+      <div class="hero-top">
+        <div class="hero-top-text">
+          <div class="hero-label">Facturado últimos 12 meses</div>
+          <div class="hero-value" id="mono-total">$0,00</div>
+          <div class="hero-sub">Tope categoría <span id="mono-cat-label">A</span>: <span id="mono-tope">$0,00</span></div>
+        </div>
+        <div class="ring" id="mono-ring" style="--pct:0"><span id="mono-ring-pct">0%</span></div>
+      </div>
+    </div>
+    <div class="bar" style="margin:-8px 0 16px"><div class="bar-fill" id="mono-bar" style="width:0%"></div></div>
+    <div class="mono-alert ok" id="mono-alert"></div>
+
+    <div class="plus-card plus-card-detail">
+      <div class="plus-card-head">
+        <div class="plus-text">
+          <div class="label">Margen disponible</div>
+          <div class="sub">Lo que podés facturar sin pasarte de categoría</div>
+        </div>
+        <div class="value" id="mono-margen">$0,00</div>
+      </div>
+      <div class="plus-breakdown">
+        <div class="plus-row"><span>Promedio mensual facturado</span><span id="mono-prom">$0,00</span></div>
+        <div class="plus-row"><span>Promedio mensual permitido</span><span id="mono-prom-tope">$0,00</span></div>
+        <div class="plus-row"><span>Este mes</span><span id="mono-mes">$0,00</span></div>
+        <div class="plus-row"><span>Categoría según lo facturado</span><span id="mono-cat-real">A</span></div>
+        <div class="plus-row"><span>Próxima recategorización</span><span id="mono-recat">—</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="form-row" style="margin:0">
+        <label for="mono-cat">Mi categoría actual</label>
+        <select id="mono-cat"></select>
+      </div>
+    </div>
+
+    <div class="disclosure" id="mono-add-disclosure">
+      <button class="disclosure-btn" id="mono-add-disclosure-btn">
+        <span>+ Nueva factura emitida</span>
+        <span class="chev"></span>
+      </button>
+      <div class="disclosure-body">
+        <div class="form-row">
+          <label for="f-cliente">Cliente</label>
+          <input id="f-cliente" type="text" placeholder="Ej: Empresa SA">
+        </div>
+        <div class="form-grid">
+          <div class="form-row">
+            <label for="f-monto">Monto facturado</label>
+            <input id="f-monto" type="number" step="0.01" placeholder="0,00">
+          </div>
+          <div class="form-row">
+            <label for="f-fecha">Fecha</label>
+            <input id="f-fecha" type="date">
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="f-nro">Nº de comprobante (opcional)</label>
+          <input id="f-nro" type="text" placeholder="Ej: C 0001-00000123">
+        </div>
+        <button class="btn btn-primary" id="f-add">Cargar factura</button>
+      </div>
+    </div>
+
+    <div class="disclosure" id="mono-disclosure">
+      <button class="disclosure-btn" id="mono-disclosure-btn">
+        <span>Ver facturas <span class="count" id="mono-count"></span></span>
+        <span class="chev"></span>
+      </button>
+      <div class="disclosure-body"><div id="mono-list"></div></div>
+    </div>
+
+    <div class="disclosure" id="mono-tabla-disclosure">
+      <button class="disclosure-btn" id="mono-tabla-disclosure-btn">
+        <span>Topes por categoría <span class="count">vigentes desde ago 2026</span></span>
+        <span class="chev"></span>
+      </button>
+      <div class="disclosure-body">
+        <p class="hint-text">Ingresos brutos anuales máximos. ARCA los actualiza cada semestre (febrero y agosto); cuando salgan los nuevos hay que actualizarlos acá.</p>
+        <table class="mono-table" id="mono-tabla"></table>
+      </div>
+    </div>
+  </div>
+
   </div>
 </div>
 
@@ -565,6 +677,9 @@ h1,h2,h3{font-weight:700;margin:0}
     </button>
     <button class="nav-btn" data-tab="dolares" data-title="Dólares" data-tag="ahorro en USD" aria-label="Dólares" title="Dólares">
       <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v12M15 9.5c0-1.4-1.3-2.5-3-2.5s-3 1.1-3 2.5 1.3 2.5 3 2.5 3 1.1 3 2.5-1.3 2.5-3 2.5-3-1.1-3-2.5"></path></svg>
+    </button>
+    <button class="nav-btn" data-tab="monotributo" data-title="Monotributo" data-tag="control de facturación ARCA" aria-label="Monotributo" title="Monotributo">
+      <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8M8 17h5"></path></svg>
     </button>
     <button class="nav-btn" id="nav-config" aria-label="Configuración" title="Configuración">
       <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
@@ -615,10 +730,11 @@ function populateUsdCuentaSelect(sel){
 function defaultUsd(){ return { objetivo: 0, movimientos: [] }; }
 function fmtUsd(n){
   var v = Number(n)||0;
-  return "US$" + v.toLocaleString("es-AR",{minimumFractionDigits:0,maximumFractionDigits:0});
+  return "US$" + v.toLocaleString("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
 
-var state = { expenses: [], movements: [], trabajos: [], usd: defaultUsd(), settings: defaultSettings(), seeded:false };
+function defaultMono(){ return { categoria: "A", facturas: [] }; }
+var state = { expenses: [], movements: [], trabajos: [], usd: defaultUsd(), mono: defaultMono(), settings: defaultSettings(), seeded:false };
 
 // --- persistencia en Firestore (1 documento por usuario), con caché local
 // para que la pantalla no quede en blanco mientras se conecta ---
@@ -644,7 +760,7 @@ var LAST_DL_KEY = "rendiciones_ultima_descarga";
 function countRecords(d){
   if(!d) return 0;
   return (d.expenses||[]).length + (d.movements||[]).length + (d.trabajos||[]).length +
-         ((d.usd && d.usd.movimientos) || []).length;
+         ((d.usd && d.usd.movimientos) || []).length + ((d.mono && d.mono.facturas) || []).length;
 }
 function snapshotOf(s){
   return {
@@ -652,6 +768,7 @@ function snapshotOf(s){
     movements: s.movements,
     trabajos: s.trabajos,
     usd: s.usd,
+    mono: s.mono,
     settings: s.settings
   };
 }
@@ -682,6 +799,8 @@ function applyRemote(data){
   state.trabajos = data.trabajos || [];
   state.usd = data.usd || defaultUsd();
   if(!state.usd.movimientos) state.usd.movimientos = [];
+  state.mono = data.mono || defaultMono();
+  if(!state.mono.facturas) state.mono.facturas = [];
   state.settings = data.settings || defaultSettings();
   ACCOUNTS.forEach(function(a){ if(state.settings[a.settingsKey]===undefined) state.settings[a.settingsKey] = 0; });
   cloudCount = countRecords(state);
@@ -759,7 +878,7 @@ function uid(){ return Date.now().toString(36) + Math.random().toString(36).slic
 function todayISO(){ return new Date().toISOString().slice(0,10); }
 function fmt(n){
   var v = Number(n)||0;
-  return "$" + v.toLocaleString("es-AR",{minimumFractionDigits:0,maximumFractionDigits:0});
+  return "$" + v.toLocaleString("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
 function fmtDate(iso){
   if(!iso) return "";
@@ -778,6 +897,7 @@ function seed(){
   state.movements = [];
   state.trabajos = [];
   state.usd = defaultUsd();
+  state.mono = defaultMono();
   state.settings = defaultSettings();
 }
 
@@ -786,6 +906,8 @@ if(!state.trabajos){ state.trabajos = []; }
 if(!state.usd){ state.usd = defaultUsd(); }
 if(!state.usd.movimientos){ state.usd.movimientos = []; }
 if(!state.settings){ state.settings = defaultSettings(); }
+if(!state.mono){ state.mono = defaultMono(); }
+if(!state.mono.facturas){ state.mono.facturas = []; }
 ACCOUNTS.forEach(function(a){ if(state.settings[a.settingsKey]===undefined) state.settings[a.settingsKey] = 0; });
 
 // migración única: cargar un gasto a rendir ya no descuenta saldo, así que
@@ -1831,12 +1953,133 @@ document.getElementById("nav-config").addEventListener("click", openSettingsModa
   ["x-disclosure-btn", "x-disclosure"],
   ["usd-add-disclosure-btn", "usd-add-disclosure"],
   ["usd-gasto-disclosure-btn", "usd-gasto-disclosure"],
-  ["usd-disclosure-btn", "usd-disclosure"]
+  ["usd-disclosure-btn", "usd-disclosure"],
+  ["mono-add-disclosure-btn", "mono-add-disclosure"],
+  ["mono-disclosure-btn", "mono-disclosure"],
+  ["mono-tabla-disclosure-btn", "mono-tabla-disclosure"]
 ].forEach(function(pair){
   document.getElementById(pair[0]).addEventListener("click", function(){
     document.getElementById(pair[1]).classList.toggle("open");
   });
 });
+
+// --- monotributo: control de facturación de los últimos 12 meses (ARCA) ---
+// topes anuales de ingresos brutos vigentes desde agosto 2026 (actualizar cada semestre)
+var MONO_TOPES = [
+  ["A", 12009410.45], ["B", 17595182.74], ["C", 24670494.31], ["D", 30628651.43],
+  ["E", 36028231.33], ["F", 45151659.41], ["G", 53995798.87], ["H", 81924660.37],
+  ["I", 91699761.90], ["J", 105012519.20], ["K", 126610838.75]
+];
+function monoTope(cat){
+  var r = MONO_TOPES.find(function(t){ return t[0] === cat; });
+  return r ? r[1] : 0;
+}
+function monoCategoriaPara(monto){
+  for(var i=0;i<MONO_TOPES.length;i++){ if(monto <= MONO_TOPES[i][1]) return MONO_TOPES[i][0]; }
+  return null; // excede el régimen
+}
+function monoDesde12m(){
+  var d = new Date(); d.setFullYear(d.getFullYear()-1); d.setDate(d.getDate()+1);
+  return d.toISOString().slice(0,10);
+}
+function monoProximaRecat(){
+  // recategorización semestral: enero (vence feb) y julio (vence ago)
+  var hoy = new Date(), y = hoy.getFullYear(), m = hoy.getMonth();
+  if(m < 1 || (m === 1 && hoy.getDate() <= 5)) return "Enero " + y + " (hasta 5/2)";
+  if(m < 7 || (m === 7 && hoy.getDate() <= 5)) return "Julio " + y + " (hasta 5/8)";
+  return "Enero " + (y+1) + " (hasta 5/2)";
+}
+
+(function initMono(){
+  var sel = document.getElementById("mono-cat");
+  sel.innerHTML = MONO_TOPES.map(function(t){ return '<option value="'+t[0]+'">Categoría '+t[0]+'</option>'; }).join("");
+  sel.addEventListener("change", function(){ state.mono.categoria = this.value; save(); renderMono(); });
+
+  document.getElementById("f-add").addEventListener("click", function(){
+    var cliente = document.getElementById("f-cliente").value.trim();
+    var monto = parseFloat(document.getElementById("f-monto").value);
+    var fecha = document.getElementById("f-fecha").value || todayISO();
+    var nro = document.getElementById("f-nro").value.trim();
+    if(!monto || monto <= 0) return;
+    state.mono.facturas.push({ id:uid(), cliente:cliente, monto:monto, fecha:fecha, nro:nro });
+    save();
+    document.getElementById("f-cliente").value = "";
+    document.getElementById("f-monto").value = "";
+    document.getElementById("f-nro").value = "";
+    renderMono();
+  });
+
+  document.getElementById("mono-list").addEventListener("click", function(ev){
+    var b = ev.target.closest("[data-mono-del]");
+    if(!b) return;
+    if(!confirm("¿Eliminar esta factura?")) return;
+    state.mono.facturas = state.mono.facturas.filter(function(f){ return f.id !== b.dataset.monoDel; });
+    save(); renderMono();
+  });
+})();
+
+function renderMono(){
+  var cat = state.mono.categoria || "A";
+  var tope = monoTope(cat);
+  var desde = monoDesde12m();
+  var mesActual = todayISO().slice(0,7);
+  var total = 0, mes = 0;
+  state.mono.facturas.forEach(function(f){
+    if(f.fecha >= desde) total += Number(f.monto)||0;
+    if(f.fecha.slice(0,7) === mesActual) mes += Number(f.monto)||0;
+  });
+  var pctReal = tope > 0 ? total / tope * 100 : 0;
+  var pct = Math.max(0, Math.min(100, Math.round(pctReal)));
+  var margen = tope - total;
+  var catReal = monoCategoriaPara(total);
+
+  document.getElementById("mono-cat").value = cat;
+  document.getElementById("mono-cat-label").textContent = cat;
+  document.getElementById("mono-total").textContent = maskFmt(total);
+  document.getElementById("mono-tope").textContent = fmt(tope);
+  document.getElementById("mono-ring").style.setProperty("--pct", pct);
+  document.getElementById("mono-ring-pct").textContent = pct + "%";
+  var bar = document.getElementById("mono-bar");
+  bar.style.width = pct + "%";
+  bar.className = "bar-fill" + (pctReal >= 100 ? " bad" : pctReal >= 80 ? " warn" : "");
+  document.getElementById("mono-margen").textContent = fmt(Math.max(0, margen));
+  document.getElementById("mono-margen").style.color = margen < 0 ? "var(--bad)" : "";
+  document.getElementById("mono-prom").textContent = fmt(total / 12);
+  document.getElementById("mono-prom-tope").textContent = fmt(tope / 12);
+  document.getElementById("mono-mes").textContent = fmt(mes);
+  document.getElementById("mono-cat-real").textContent = catReal ? catReal : "Excede el régimen";
+  document.getElementById("mono-recat").textContent = monoProximaRecat();
+
+  var alert = document.getElementById("mono-alert");
+  if(pctReal >= 100){
+    alert.className = "mono-alert bad";
+    alert.textContent = catReal
+      ? "Te pasaste del tope de la categoría " + cat + ". En la próxima recategorización te corresponde la " + catReal + "."
+      : "Superaste el tope máximo del monotributo. Consultá con tu contador.";
+  } else if(pctReal >= 80){
+    alert.className = "mono-alert warn";
+    alert.textContent = "Usaste el " + pct + "% del tope. Te quedan " + fmt(margen) + " para no cambiar de categoría.";
+  } else {
+    alert.className = "mono-alert ok";
+    alert.textContent = "Vas bien: usaste el " + pct + "% del tope de tu categoría.";
+  }
+
+  var items = state.mono.facturas.slice().sort(function(a,b){ return b.fecha.localeCompare(a.fecha); });
+  document.getElementById("mono-count").textContent = "(" + items.length + ")";
+  document.getElementById("mono-list").innerHTML = items.length ? items.map(function(f){
+    var fuera = f.fecha < desde;
+    return '<div class="item"'+(fuera?' style="opacity:.45"':'')+'>' +
+      '<div class="item-top"><div class="item-desc">'+escapeHtml(f.cliente || "Factura")+'</div>' +
+      '<div class="item-amount">'+fmt(f.monto)+'</div></div>' +
+      '<div class="item-meta"><span class="item-date">'+fmtDate(f.fecha)+(f.nro ? ' · '+escapeHtml(f.nro) : '')+(fuera ? ' · fuera de los 12 meses' : '')+'</span>' +
+      '<button class="btn btn-ghost btn-sm btn-danger" style="margin-left:auto" data-mono-del="'+f.id+'">Eliminar</button></div>' +
+    '</div>';
+  }).join("") : '<div class="empty">Todavía no cargaste facturas.</div>';
+
+  document.getElementById("mono-tabla").innerHTML = MONO_TOPES.map(function(t){
+    return '<tr'+(t[0]===cat?' class="actual"':'')+'><td>Categoría '+t[0]+'</td><td>'+fmt(t[1])+'</td></tr>';
+  }).join("");
+}
 
 function renderAll(){
   renderBalances();
@@ -1845,10 +2088,12 @@ function renderAll(){
   renderMovements();
   renderTrabajos();
   renderUsd();
+  renderMono();
 }
 
 document.getElementById("r-fecha").value = todayISO();
 document.getElementById("x-fecha").value = todayISO();
+document.getElementById("f-fecha").value = todayISO();
 
 function updateEyeIcon(){
   var btn = document.getElementById("toggle-privacidad");

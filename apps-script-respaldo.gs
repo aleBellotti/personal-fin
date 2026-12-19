@@ -64,6 +64,7 @@ function backup(data) {
   writeTable('Movimientos', data.movements);
   writeTable('Extras', data.trabajos || []);
   writeTable('USD', (data.usd && data.usd.movimientos) || []);
+  writeTable('Facturas', (data.mono && data.mono.facturas) || []);
 
   const saldos = [['Dato', 'Valor']];
   const s = data.settings || {};
