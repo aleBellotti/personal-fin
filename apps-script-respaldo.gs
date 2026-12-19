@@ -65,6 +65,15 @@ function backup(data) {
   writeTable('Extras', data.trabajos || []);
   writeTable('USD', (data.usd && data.usd.movimientos) || []);
   writeTable('Facturas', (data.mono && data.mono.facturas) || []);
+  const mono = data.mono || {};
+  writeTable('Monotributo', [{
+    categoria: mono.categoria || '',
+    actividad: mono.actividad || 'servicios',
+    pago: mono.pago || 'completa',
+    actualizado: mono.condicionActualizada || ''
+  }]);
+  const cli = mono.clientes || {};
+  writeTable('Clientes', Object.keys(cli).map(function (c) { return { cuit: c, nombre: cli[c] }; }));
 
   const saldos = [['Dato', 'Valor']];
   const s = data.settings || {};
