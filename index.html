@@ -727,6 +727,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
         <div class="value" id="mono-cuota">$0,00</div>
       </div>
       <div class="plus-breakdown">
+        <div class="plus-row"><span>Impuesto integrado</span><span id="mono-c-imp">$0,00</span></div>
+        <div class="plus-row" id="mono-c-sipa-row"><span>Jubilación (SIPA)</span><span id="mono-c-sipa">$0,00</span></div>
+        <div class="plus-row" id="mono-c-os-row"><span>Obra social</span><span id="mono-c-os">$0,00</span></div>
         <div class="plus-row"><span>Vencimiento</span><span id="mono-venc">20 de cada mes</span></div>
         <div class="plus-row" id="mono-cuota-nueva-row"><span id="mono-cuota-nueva-l">Si te recategorizás</span><span id="mono-cuota-nueva">—</span></div>
       </div>
@@ -757,6 +760,14 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
       <div class="form-row" style="margin:12px 0 0">
         <label for="mono-act">Actividad</label>
         <select id="mono-act"><option value="servicios">Servicios</option><option value="bienes">Venta de bienes</option></select>
+      </div>
+      <div class="form-row" style="margin:12px 0 0">
+        <label for="mono-pago">Qué pagás</label>
+        <select id="mono-pago">
+          <option value="completa">Cuota completa (impuesto + jubilación + obra social)</option>
+          <option value="solo_impuesto">Solo impuesto integrado (trabajo en relación de dependencia)</option>
+          <option value="sin_sipa">Impuesto + obra social (aporto jubilación en otro régimen)</option>
+        </select>
       </div>
     </div>
 
@@ -2195,7 +2206,22 @@ var MONO_CUOTAS = {
   E:[119811.45,108267.51], F:[150784.21,129930.65], G:[230312.94,158815.05], H:[522706.68,317895.01],
   I:[963747.86,474992.78], J:[1167299.76,580793.69], K:[1614446.04,702103.24]
 };
-function monoCuota(cat, act){ var c = MONO_CUOTAS[cat]; return c ? c[act === "bienes" ? 1 : 0] : 0; }
+// componentes desde ago 2026: [impuesto integrado servicios, impuesto integrado bienes, SIPA, obra social]
+var MONO_COMP = {
+  A:[5585.77,5585.77,18246.86,25694.55], B:[10612.98,10612.98,20071.55,25694.55], C:[18246.86,16757.32,22078.71,25694.55],
+  D:[29790.79,27742.67,24286.58,30535.56], E:[55857.73,44313.79,26715.24,37238.48], F:[78573.20,57719.64,29386.76,42824.25],
+  G:[142995.76,71497.87,41141.46,46175.72], H:[409623.31,204811.64,57598.04,55485.33], I:[814591.79,325836.71,80637.26,68518.81],
+  J:[977510.14,391004.07,112892.16,76897.46], K:[1368514.20,456171.40,158049.02,87882.82]
+};
+// pago: "completa" | "solo_impuesto" (relación de dependencia) | "sin_sipa" (aporta jubilación en otro régimen pero paga obra social)
+function monoPartes(cat, act, pago){
+  var c = MONO_COMP[cat]; if(!c) return { imp:0, sipa:0, os:0, total:0 };
+  var imp = c[act === "bienes" ? 1 : 0], sipa = c[2], os = c[3];
+  if(pago === "solo_impuesto"){ sipa = 0; os = 0; }
+  else if(pago === "sin_sipa"){ sipa = 0; }
+  return { imp:imp, sipa:sipa, os:os, total: Math.round((imp+sipa+os)*100)/100 };
+}
+function monoCuota(cat, act){ return monoPartes(cat, act, (state.mono && state.mono.pago) || "completa").total; }
 var MONO_TOPES = [
   ["A", 12009410.45], ["B", 17595182.74], ["C", 24670494.31], ["D", 30628651.43],
   ["E", 36028231.33], ["F", 45151659.41], ["G", 53995798.87], ["H", 81924660.37],
@@ -2226,6 +2252,7 @@ function monoProximaRecat(){
   sel.innerHTML = MONO_TOPES.map(function(t){ return '<option value="'+t[0]+'">Categoría '+t[0]+'</option>'; }).join("");
   sel.addEventListener("change", function(){ state.mono.categoria = this.value; save(); renderMono(); });
   document.getElementById("mono-act").addEventListener("change", function(){ state.mono.actividad = this.value; save(); renderMono(); });
+  document.getElementById("mono-pago").addEventListener("change", function(){ state.mono.pago = this.value; save(); renderMono(); });
 
   document.getElementById("f-add").addEventListener("click", function(){
     var cliente = document.getElementById("f-cliente").value.trim();
@@ -2426,9 +2453,16 @@ function renderMono(){
   document.getElementById("mono-cat").value = cat;
   var act = state.mono.actividad === "bienes" ? "bienes" : "servicios";
   document.getElementById("mono-act").value = act;
-  var cuota = monoCuota(cat, act);
+  var pago = state.mono.pago || "completa";
+  document.getElementById("mono-pago").value = pago;
+  var partes = monoPartes(cat, act, pago), cuota = partes.total;
+  document.getElementById("mono-c-imp").textContent = fmt(partes.imp);
+  document.getElementById("mono-c-sipa").textContent = fmt(partes.sipa);
+  document.getElementById("mono-c-os").textContent = fmt(partes.os);
+  document.getElementById("mono-c-sipa-row").hidden = pago !== "completa";
+  document.getElementById("mono-c-os-row").hidden = pago === "solo_impuesto";
   document.getElementById("mono-cuota").textContent = fmt(cuota);
-  document.getElementById("mono-cuota-sub").textContent = "Categoría " + cat + " · " + (act === "bienes" ? "venta de bienes" : "servicios") + " · valores desde ago 2026";
+  document.getElementById("mono-cuota-sub").textContent = "Categoría " + cat + " · " + (act === "bienes" ? "venta de bienes" : "servicios") + (pago === "solo_impuesto" ? " · solo impuesto" : pago === "sin_sipa" ? " · sin jubilación" : "") + " · valores desde ago 2026";
   var hoyD = new Date(), vto = new Date(hoyD.getFullYear(), hoyD.getMonth(), 20);
   if(hoyD.getDate() > 20) vto = new Date(hoyD.getFullYear(), hoyD.getMonth()+1, 20);
   document.getElementById("mono-venc").textContent = "Próximo: " + vto.toLocaleDateString("es-AR",{day:"numeric",month:"long"});
