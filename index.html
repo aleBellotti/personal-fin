@@ -771,6 +771,17 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
       </div>
     </div>
 
+    <div class="disclosure" id="mono-cli-disclosure">
+      <button class="disclosure-btn" id="mono-cli-disclosure-btn">
+        <span>Clientes <span class="count" id="mono-cli-count"></span></span>
+        <span class="chev"></span>
+      </button>
+      <div class="disclosure-body">
+        <p class="hint-text">Poné el nombre de cada cliente una sola vez: se usa en todas sus facturas, también en las que importes después.</p>
+        <div id="mono-cli-list"></div>
+      </div>
+    </div>
+
     <div class="disclosure" id="mono-disclosure">
       <button class="disclosure-btn" id="mono-disclosure-btn">
         <span>Ver facturas <span class="count" id="mono-count"></span></span>
@@ -869,7 +880,7 @@ function fmtUsd(n){
   return "US$" + v.toLocaleString("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
 
-function defaultMono(){ return { categoria: "A", facturas: [] }; }
+function defaultMono(){ return { categoria: "A", facturas: [], clientes: {} }; }
 var state = { expenses: [], movements: [], trabajos: [], usd: defaultUsd(), mono: defaultMono(), settings: defaultSettings(), seeded:false };
 
 // --- persistencia en Firestore (1 documento por usuario), con caché local
@@ -937,6 +948,7 @@ function applyRemote(data){
   if(!state.usd.movimientos) state.usd.movimientos = [];
   state.mono = data.mono || defaultMono();
   if(!state.mono.facturas) state.mono.facturas = [];
+  if(!state.mono.clientes) state.mono.clientes = {};
   state.settings = data.settings || defaultSettings();
   ACCOUNTS.forEach(function(a){ if(state.settings[a.settingsKey]===undefined) state.settings[a.settingsKey] = 0; });
   cloudCount = countRecords(state);
@@ -1044,6 +1056,7 @@ if(!state.usd.movimientos){ state.usd.movimientos = []; }
 if(!state.settings){ state.settings = defaultSettings(); }
 if(!state.mono){ state.mono = defaultMono(); }
 if(!state.mono.facturas){ state.mono.facturas = []; }
+if(!state.mono.clientes){ state.mono.clientes = {}; }
 ACCOUNTS.forEach(function(a){ if(state.settings[a.settingsKey]===undefined) state.settings[a.settingsKey] = 0; });
 
 // migración única: cargar un gasto a rendir ya no descuenta saldo, así que
@@ -2122,6 +2135,7 @@ document.getElementById("panel-resumen").addEventListener("keydown", function(ev
   ["usd-disclosure-btn", "usd-disclosure"],
   ["mono-add-disclosure-btn", "mono-add-disclosure"],
   ["mono-imp-disclosure-btn", "mono-imp-disclosure"],
+  ["mono-cli-disclosure-btn", "mono-cli-disclosure"],
   ["mono-disclosure-btn", "mono-disclosure"],
   ["mono-tabla-disclosure-btn", "mono-tabla-disclosure"]
 ].forEach(function(pair){
@@ -2218,6 +2232,8 @@ function impParsear(texto){
     var esNC = /cr[eé]dito/i.test(lin) || /^\s*"?\s*(3|8|13|53)\s*[-;]/.test(campos[1]||"");
     var esFactura = /factura|nota de d[eé]bito|recibo/i.test(lin) || /^\d+\s*-\s*Factura/i.test(lin);
     var cuit = (lin.match(/\b(20|23|24|27|30|33|34)\d{9}\b/) || [""])[0];
+    var nombre = "";
+    if(cuit){ var iC = campos.indexOf(cuit); if(iC >= 0 && campos[iC+1] && !/^[\d.,$-]+$/.test(campos[iC+1])) nombre = campos[iC+1]; }
     // importe: el último número "con forma de monto" que no sea CUIT, CAE, fecha ni número de comprobante
     var monto = NaN;
     for(var i = campos.length-1; i >= 0; i--){
@@ -2231,7 +2247,7 @@ function impParsear(texto){
     var tc = null, iMon = campos.findIndex(function(x){ return /^(USD|DOL)$/i.test(x); });
     if(iMon > 0){ var vtc = impNumero(campos[iMon-1]); if(vtc > 1) tc = vtc; }
     if(tc) monto = monto * tc;
-    filas.push({ fecha:fecha, nro:nro, cuit:cuit, monto: esNC ? -monto : monto, tipo: esNC ? "Nota de crédito" : "Factura" });
+    filas.push({ fecha:fecha, nro:nro, cuit:cuit, nombre:nombre, monto: esNC ? -monto : monto, tipo: esNC ? "Nota de crédito" : "Factura" });
   });
   return filas;
 }
@@ -2246,7 +2262,8 @@ function impAplicar(texto){
     var k = r.tipo+"|"+r.nro;
     if(existentes[k]){ repetidas++; return; }
     existentes[k] = true;
-    state.mono.facturas.push({ id:uid(), cliente: r.cuit ? "CUIT "+impCuit(r.cuit) : r.tipo, monto:r.monto, fecha:r.fecha, nro:(r.tipo==="Nota de crédito"?"NC ":"C ")+r.nro, comp:r.nro, tipo:r.tipo, origen:"arca" });
+    if(r.cuit && r.nombre && !state.mono.clientes[r.cuit]) state.mono.clientes[r.cuit] = r.nombre;
+    state.mono.facturas.push({ id:uid(), cuit:r.cuit, cliente: r.cuit ? "CUIT "+impCuit(r.cuit) : r.tipo, monto:r.monto, fecha:r.fecha, nro:(r.tipo==="Nota de crédito"?"NC ":"C ")+r.nro, comp:r.nro, tipo:r.tipo, origen:"arca" });
     nuevas++;
   });
   var out = document.getElementById("imp-resultado");
@@ -2275,6 +2292,43 @@ document.getElementById("imp-archivo").addEventListener("change", function(){
   };
   rd.readAsText(f, "UTF-8");
   this.value = "";
+});
+
+function monoCuitDe(f){
+  if(f.cuit) return f.cuit;
+  var m = String(f.cliente||"").replace(/-/g,"").match(/\b(20|23|24|27|30|33|34)\d{9}\b/);
+  return m ? m[0] : "";
+}
+function monoNombreDe(f){
+  var c = monoCuitDe(f);
+  return (c && state.mono.clientes && state.mono.clientes[c]) || f.cliente || "Factura";
+}
+function renderClientes(desde){
+  var mapa = {};
+  state.mono.facturas.forEach(function(f){
+    var c = monoCuitDe(f); if(!c) return;
+    if(!mapa[c]) mapa[c] = { cuit:c, n:0, total12:0 };
+    mapa[c].n++;
+    if(f.fecha >= desde) mapa[c].total12 += Number(f.monto)||0;
+  });
+  var lista = Object.keys(mapa).map(function(k){ return mapa[k]; }).sort(function(a,b){ return b.total12 - a.total12; });
+  document.getElementById("mono-cli-count").textContent = "(" + lista.length + ")";
+  var el = document.getElementById("mono-cli-list");
+  if(!lista.length){ el.innerHTML = '<div class="empty">Cuando importes facturas desde ARCA, acá aparecen tus clientes.</div>'; return; }
+  el.innerHTML = lista.map(function(x){
+    var nom = state.mono.clientes[x.cuit] || "";
+    return '<div class="item">' +
+      '<div class="item-top"><div class="item-desc">'+(nom ? escapeHtml(nom) : '<span style="color:var(--muted)">Sin nombre</span>')+'</div><div class="item-amount">'+maskFmt(x.total12)+'</div></div>' +
+      '<div class="item-meta"><span class="item-date">CUIT '+impCuit(x.cuit)+' · '+x.n+' factura'+(x.n===1?'':'s')+' · total últimos 12 meses</span></div>' +
+      '<div class="form-row" style="margin:8px 0 0"><input type="text" data-cli-cuit="'+x.cuit+'" value="'+escapeHtml(nom)+'" placeholder="Nombre del cliente" aria-label="Nombre del cliente CUIT '+impCuit(x.cuit)+'"></div>' +
+    '</div>';
+  }).join("");
+}
+document.getElementById("mono-cli-list").addEventListener("change", function(ev){
+  var inp = ev.target.closest("[data-cli-cuit]"); if(!inp) return;
+  var v = inp.value.trim(), c = inp.dataset.cliCuit;
+  if(v) state.mono.clientes[c] = v; else delete state.mono.clientes[c];
+  save(); renderMono();
 });
 
 function renderMono(){
@@ -2328,13 +2382,14 @@ function renderMono(){
   document.getElementById("mono-list").innerHTML = items.length ? items.map(function(f){
     var fuera = f.fecha < desde;
     return '<div class="item"'+(fuera?' style="opacity:.45"':'')+'>' +
-      '<div class="item-top"><div class="item-desc">'+escapeHtml(f.cliente || "Factura")+'</div>' +
+      '<div class="item-top"><div class="item-desc">'+escapeHtml(monoNombreDe(f))+'</div>' +
       '<div class="item-amount">'+fmt(f.monto)+'</div></div>' +
       '<div class="item-meta"><span class="item-date">'+fmtDate(f.fecha)+(f.nro ? ' · '+escapeHtml(f.nro) : '')+(fuera ? ' · fuera de los 12 meses' : '')+'</span>' +
       '<button class="btn btn-ghost btn-sm btn-danger" style="margin-left:auto" data-mono-del="'+f.id+'">Eliminar</button></div>' +
     '</div>';
   }).join("") : '<div class="empty">Todavía no cargaste facturas.</div>';
 
+  renderClientes(desde);
   document.getElementById("mono-tabla").innerHTML = MONO_TOPES.map(function(t){
     return '<tr'+(t[0]===cat?' class="actual"':'')+'><td>Categoría '+t[0]+'</td><td>'+fmt(t[1])+'</td></tr>';
   }).join("");
