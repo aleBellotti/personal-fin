@@ -752,6 +752,24 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
       </div>
     </div>
 
+    <div class="disclosure" id="mono-imp-disclosure">
+      <button class="disclosure-btn" id="mono-imp-disclosure-btn">
+        <span>Importar desde ARCA</span>
+        <span class="chev"></span>
+      </button>
+      <div class="disclosure-body">
+        <p class="hint-text">En ARCA, Comprobantes en Línea → Consultas, seleccioná la tabla de comprobantes con el mouse (desde "Fecha Emisión" hasta la última fila), copiala y pegala acá. También podés elegir el archivo CSV de Mis Comprobantes.</p>
+        <div class="form-row">
+          <textarea id="imp-texto" class="export-textarea" placeholder="Pegá acá la tabla copiada de ARCA"></textarea>
+        </div>
+        <div class="btn-row" style="margin-top:0">
+          <button class="btn btn-primary" id="imp-procesar" style="flex:2">Importar</button>
+          <label class="btn btn-ghost" style="flex:1;text-align:center">Archivo<input type="file" id="imp-archivo" accept=".csv,.txt,text/csv,text/plain" hidden></label>
+        </div>
+        <p class="hint-text" id="imp-resultado" style="margin-top:10px"></p>
+      </div>
+    </div>
+
     <div class="disclosure" id="mono-disclosure">
       <button class="disclosure-btn" id="mono-disclosure-btn">
         <span>Ver facturas <span class="count" id="mono-count"></span></span>
@@ -2102,6 +2120,7 @@ document.getElementById("panel-resumen").addEventListener("keydown", function(ev
   ["usd-gasto-disclosure-btn", "usd-gasto-disclosure"],
   ["usd-disclosure-btn", "usd-disclosure"],
   ["mono-add-disclosure-btn", "mono-add-disclosure"],
+  ["mono-imp-disclosure-btn", "mono-imp-disclosure"],
   ["mono-disclosure-btn", "mono-disclosure"],
   ["mono-tabla-disclosure-btn", "mono-tabla-disclosure"]
 ].forEach(function(pair){
@@ -2164,6 +2183,98 @@ function monoProximaRecat(){
     save(); renderMono();
   });
 })();
+
+// --- importar facturas desde ARCA (tabla copiada de Comprobantes en Línea o CSV de Mis Comprobantes) ---
+function impNumero(t){
+  t = String(t).trim().replace(/^\$/,"").replace(/\s/g,"");
+  if(!/^-?[\d.,]+$/.test(t)) return NaN;
+  if(t.indexOf(",") >= 0 && t.indexOf(".") >= 0){
+    t = t.lastIndexOf(",") > t.lastIndexOf(".") ? t.replace(/\./g,"").replace(",",".") : t.replace(/,/g,"");
+  } else if(t.indexOf(",") >= 0){
+    t = /,\d{3}(,\d{3})*$/.test(t) && !/,\d{1,2}$/.test(t) ? t.replace(/,/g,"") : t.replace(",",".");
+  } else if(/^\d{1,3}(\.\d{3})+$/.test(t)){
+    t = t.replace(/\./g,"");
+  }
+  return parseFloat(t);
+}
+function impCuit(c){ return c.length === 11 ? c.slice(0,2)+"-"+c.slice(2,10)+"-"+c.slice(10) : c; }
+function impParsear(texto){
+  var filas = [], lineas = String(texto).split(/\r?\n/);
+  lineas.forEach(function(lin){
+    var mFecha = lin.match(/\b(\d{2})\/(\d{2})\/(\d{4})\b/) || lin.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+    if(!mFecha) return;
+    var fecha = mFecha[0].indexOf("/") > 0 ? mFecha[3]+"-"+mFecha[2]+"-"+mFecha[1] : mFecha[0];
+    var nro = null, mNro = lin.match(/\b(\d{4,5})-(\d{8})\b/);
+    var campos = lin.split(/\t|;|\s{2,}/).map(function(x){ return x.trim().replace(/^"|"$/g,""); }).filter(Boolean);
+    if(campos.length < 5) campos = lin.trim().split(/\s+/);
+    if(mNro){ nro = mNro[1].padStart(5,"0").slice(-4)+"-"+mNro[2]; }
+    else {
+      // CSV de Mis Comprobantes: fecha; tipo; punto de venta; número desde; ...
+      var nums = campos.filter(function(x){ return /^\d{1,8}$/.test(x); });
+      if(nums.length >= 2) nro = nums[0].padStart(4,"0")+"-"+nums[1].padStart(8,"0");
+    }
+    if(!nro) return;
+    var esNC = /cr[eé]dito/i.test(lin) || /^\s*"?\s*(3|8|13|53)\s*[-;]/.test(campos[1]||"");
+    var esFactura = /factura|nota de d[eé]bito|recibo/i.test(lin) || /^\d+\s*-\s*Factura/i.test(lin);
+    var cuit = (lin.match(/\b(20|23|24|27|30|33|34)\d{9}\b/) || [""])[0];
+    // importe: el último número "con forma de monto" que no sea CUIT, CAE, fecha ni número de comprobante
+    var monto = NaN;
+    for(var i = campos.length-1; i >= 0; i--){
+      var c = campos[i];
+      if(/^\d{11}$/.test(c) || /^\d{14}$/.test(c) || c.indexOf("/") >= 0 || /^\d{4,5}-\d{8}$/.test(c)) continue;
+      var v = impNumero(c);
+      if(!isNaN(v) && v > 0 && !(/^\d{1,8}$/.test(c) && v < 100 && i < 5)){ monto = v; break; }
+    }
+    if(isNaN(monto)) return;
+    // moneda extranjera (CSV de Mis Comprobantes: "Tipo Cambio" va justo antes de "Moneda")
+    var tc = null, iMon = campos.findIndex(function(x){ return /^(USD|DOL)$/i.test(x); });
+    if(iMon > 0){ var vtc = impNumero(campos[iMon-1]); if(vtc > 1) tc = vtc; }
+    if(tc) monto = monto * tc;
+    filas.push({ fecha:fecha, nro:nro, cuit:cuit, monto: esNC ? -monto : monto, tipo: esNC ? "Nota de crédito" : "Factura" });
+  });
+  return filas;
+}
+function impAplicar(texto){
+  var filas = impParsear(texto), nuevas = 0, repetidas = 0;
+  var existentes = {};
+  state.mono.facturas.forEach(function(f){
+    var comp = f.comp || String(f.nro||"").replace(/^(NC|C)\s+/i,"").trim();
+    if(comp) existentes[(f.tipo||"Factura")+"|"+comp] = true;
+  });
+  filas.forEach(function(r){
+    var k = r.tipo+"|"+r.nro;
+    if(existentes[k]){ repetidas++; return; }
+    existentes[k] = true;
+    state.mono.facturas.push({ id:uid(), cliente: r.cuit ? "CUIT "+impCuit(r.cuit) : r.tipo, monto:r.monto, fecha:r.fecha, nro:(r.tipo==="Nota de crédito"?"NC ":"C ")+r.nro, comp:r.nro, tipo:r.tipo, origen:"arca" });
+    nuevas++;
+  });
+  var out = document.getElementById("imp-resultado");
+  if(!filas.length){
+    out.className = "hint-text warn-text";
+    out.textContent = "No encontré comprobantes en lo que pegaste. Revisá que hayas copiado las filas de la tabla (con fecha, número e importe).";
+    return;
+  }
+  if(nuevas) save();
+  out.className = "hint-text";
+  out.textContent = "Listo: " + nuevas + " comprobante" + (nuevas===1?"":"s") + " nuevo" + (nuevas===1?"":"s") +
+    (repetidas ? " y " + repetidas + " que ya estaba" + (repetidas===1?"":"n") + " cargado" + (repetidas===1?"":"s") + " (no se duplicaron)" : "") + ".";
+  document.getElementById("imp-texto").value = "";
+  renderMono();
+}
+document.getElementById("imp-procesar").addEventListener("click", function(){
+  impAplicar(document.getElementById("imp-texto").value);
+});
+document.getElementById("imp-archivo").addEventListener("change", function(){
+  var f = this.files && this.files[0]; if(!f) return;
+  var rd = new FileReader();
+  rd.onload = function(){
+    var txt = rd.result;
+    if(txt.indexOf("\uFFFD") >= 0){ var r2 = new FileReader(); r2.onload = function(){ impAplicar(r2.result); }; r2.readAsText(f, "ISO-8859-1"); }
+    else impAplicar(txt);
+  };
+  rd.readAsText(f, "UTF-8");
+  this.value = "";
+});
 
 function renderMono(){
   var cat = state.mono.categoria || "A";
