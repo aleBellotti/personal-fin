@@ -252,6 +252,11 @@ details.cfg[open] summary::after{transform:rotate(45deg)}
 .rv-monto small{font-size:.78rem;color:var(--muted)}
 .fac-textarea{font-family:inherit;font-size:1rem;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);width:100%;resize:vertical;outline:none}
 .fac-textarea:focus{border-color:var(--ink)}
+.fac-trab{border:1px solid var(--line);border-radius:10px;padding:4px 12px;background:var(--surface)}
+.fac-trab-row{display:flex;gap:10px;align-items:center;margin:0;padding:9px 0;border-bottom:1px solid var(--line)}
+.fac-trab-row:last-child{border-bottom:none}
+.fac-trab-row span{flex:1;min-width:0}
+.fac-trab-row b{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rv-links{gap:14px}
 .rv-links a{color:var(--ink);font-weight:500;font-size:.82rem;text-decoration:underline;text-underline-offset:2px}
 /* monotributo */
@@ -1889,15 +1894,21 @@ function renderTrabajos(){
     return;
   }
 
+  facSanear();
   list.innerHTML = items.map(function(t){
     var actions = '<button class="btn btn-ghost btn-sm" data-action="editar-x" data-id="'+t.id+'">Editar</button>';
     if(t.estado === "pendiente"){
       actions = '<button class="btn btn-ghost btn-sm" data-action="cobrar-x" data-id="'+t.id+'">Marcar cobrado</button>' +
-        '<button class="btn btn-ghost btn-sm" data-action="factura-x" data-id="'+t.id+'">'+(t.factura ? 'Ver factura' : 'Preparar factura')+'</button>' + actions;
+        '<button class="btn btn-ghost btn-sm" data-action="factura-x" data-id="'+t.id+'">'+(t.factura || t.facturaDe ? 'Ver factura' : 'Preparar factura')+'</button>' + actions;
     }
-    var facLine = (t.factura && t.estado === "pendiente")
-      ? '<div class="item-meta"><span class="pill pill-enviado">Factura preparada</span><span class="item-date">Emitir ~'+fmtDate(t.factura.fechaEmision)+' · '+escapeHtml(t.factura.cliente || ("CUIT " + t.factura.cuit))+'</span></div>'
-      : '';
+    var facLine = '';
+    if(t.estado === "pendiente" && t.factura){
+      var nT = (t.factura.trabajos || [t.id]).length;
+      facLine = '<div class="item-meta"><span class="pill pill-enviado">Factura preparada</span><span class="item-date">Emitir ~'+fmtDate(t.factura.fechaEmision)+' · '+escapeHtml(t.factura.cliente || ("CUIT " + impCuit(t.factura.cuit)))+(nT > 1 ? ' · '+nT+' trabajos, total '+fmt(t.factura.importe) : '')+'</span></div>';
+    } else if(t.estado === "pendiente" && t.facturaDe){
+      var pr = state.trabajos.find(function(x){ return x.id === t.facturaDe; });
+      if(pr) facLine = '<div class="item-meta"><span class="pill pill-enviado">Factura preparada</span><span class="item-date">Va en la misma factura que «'+escapeHtml(pr.desc)+'»</span></div>';
+    }
     actions += '<button class="btn btn-ghost btn-sm btn-danger" data-action="eliminar-x" data-id="'+t.id+'">Eliminar</button>';
     var cuentaLine = (t.estado === "cobrado" && t.cuenta)
       ? '<span class="item-date">Cobrado en '+accountLabel(t.cuenta)+'</span>'
@@ -1957,7 +1968,8 @@ document.getElementById("x-list").addEventListener("click", function(ev){
   } else if(btn.dataset.action === "editar-x"){
     openEditarTrabajoModal(trabajo);
   } else if(btn.dataset.action === "factura-x"){
-    openFacturaTrabajoModal(trabajo);
+    var principal = trabajo.facturaDe ? state.trabajos.find(function(x){ return x.id === trabajo.facturaDe; }) : null;
+    openFacturaTrabajoModal(principal || trabajo);
   } else if(btn.dataset.action === "eliminar-x"){
     if(!confirm("¿Eliminar este trabajo? Si ya estaba cobrado, también se borra el movimiento de cobro vinculado.")) return;
     state.trabajos = state.trabajos.filter(function(t){ return t.id !== id; });
@@ -1974,14 +1986,42 @@ function facTexto(t){
     "Cliente: " + (f.cliente || "-") + " (CUIT " + impCuit(f.cuit) + ")\n" +
     "Concepto: Servicios\n" +
     "Servicio prestado: " + f.desc + "\n" +
+    ((f.trabajos || []).length > 1 ? "Renglones:\n" + (f.trabajos || []).map(function(id){ var x = state.trabajos.find(function(y){ return y.id === id; }); return x ? "  - " + x.desc + ": " + fmt(x.monto) : ""; }).filter(Boolean).join("\n") + "\n" : "") +
     "Importe total: " + fmt(f.importe) + "\n" +
     "Período facturado: " + fmtDate(f.desde) + " al " + fmtDate(f.hasta) + "\n" +
     "Vencimiento del pago: " + fmtDate(f.vto) + "\n" +
     "Fecha de emisión prevista: " + fmtDate(f.fechaEmision);
 }
+// mantiene coherentes las facturas agrupadas (trabajos borrados, cobrados o cambiados)
+function facSanear(){
+  var porId = {};
+  state.trabajos.forEach(function(x){ porId[x.id] = x; });
+  state.trabajos.forEach(function(x){
+    if(x.factura){
+      var ids = (x.factura.trabajos || [x.id]).filter(function(id){ return porId[id] && porId[id].estado === "pendiente"; });
+      if(ids.indexOf(x.id) < 0) ids.unshift(x.id);
+      x.factura.trabajos = ids;
+    }
+  });
+  state.trabajos.forEach(function(x){
+    if(x.facturaDe){
+      var pr = porId[x.facturaDe];
+      if(!pr || !pr.factura || (pr.factura.trabajos || []).indexOf(x.id) < 0 || x.factura) delete x.facturaDe;
+    }
+  });
+}
 function openFacturaTrabajoModal(t){
   var hoy = new Date();
   var f = t.factura || {};
+  facSanear();
+  var incluidos = (f.trabajos || [t.id]).slice();
+  var elegibles = state.trabajos.filter(function(x){
+    if(x.estado !== "pendiente") return false;
+    if(x.id === t.id) return true;
+    if(x.factura) return false;
+    if(x.facturaDe && x.facturaDe !== t.id) return false;
+    return true;
+  }).sort(function(a,b){ return (a.fecha||"").localeCompare(b.fecha||""); });
   var plan = (state.mono.planPend || {})[t.id];
   var emision = f.fechaEmision || (plan && plan !== todayISO().slice(0,7) ? plan + "-01" : todayISO());
   var em = new Date(emision + "T12:00:00");
@@ -2001,7 +2041,14 @@ function openFacturaTrabajoModal(t){
         '<p class="hint-text">Queda como borrador: no se emite nada. Cuando corresponda, me pasás estos datos y la cargamos en ARCA con tu confirmación.</p>' +
         '<div class="form-row"><label for="fac-cli">Cliente</label><select id="fac-cli">'+opts+'</select></div>' +
         '<div class="form-row" id="fac-cuit-row"><label for="fac-cuit">CUIT del cliente</label><input id="fac-cuit" inputmode="numeric" placeholder="30-12345678-9" value="'+escapeHtml(f.cuit ? impCuit(f.cuit) : '')+'"></div>' +
+        '<div class="form-row"><label>Trabajos que van en esta factura</label><div class="fac-trab" id="fac-trab">' +
+          elegibles.map(function(x){
+            var on = incluidos.indexOf(x.id) >= 0;
+            return '<label class="checkbox-row fac-trab-row"><input type="checkbox" data-trab="'+x.id+'"'+(on?' checked':'')+(x.id===t.id?' disabled':'')+'><span>'+escapeHtml(x.desc)+'</span><b>'+fmt(x.monto)+'</b></label>';
+          }).join("") +
+        '</div></div>' +
         '<div class="form-row"><label for="fac-desc">Servicio prestado <small style="font-weight:400">(el texto que figura en la factura)</small></label><textarea id="fac-desc" rows="3" class="fac-textarea" placeholder="Ej: Programación y puesta en marcha de controladores BMS para UMAs 3, 4 y 5">'+escapeHtml(f.desc || t.desc)+'</textarea></div>' +
+        '<div class="form-row" id="fac-lineas-row" hidden><label>Detalle por renglón en la factura</label><div class="hint-text" id="fac-lineas" style="margin:0"></div></div>' +
         '<div class="form-grid">' +
           '<div class="form-row"><label for="fac-imp">Importe total</label><input id="fac-imp" type="number" step="0.01" value="'+(f.importe || t.monto)+'"></div>' +
           '<div class="form-row"><label for="fac-em">Emitir el</label><input id="fac-em" type="date" value="'+emision+'"></div>' +
@@ -2026,6 +2073,21 @@ function openFacturaTrabajoModal(t){
     var r = planRecats().find(function(x){ return em >= x.desde && em <= x.hasta; });
     $("fac-impacto").textContent = r ? "Si la emitís el " + fmtDate(em) + ", entra en la recategorización de " + r.nombre.toLowerCase() + ". Mirá el Planificador de Monotributo para ver el efecto." : "";
   }
+  // el texto se completa solo con un renglón por trabajo, salvo que lo hayas escrito a mano
+  var descAuto = incluidos.map(function(id){ var x = state.trabajos.find(function(y){ return y.id === id; }); return x ? x.desc : ""; }).join("\n");
+  var descTocada = !!f.desc && f.desc !== descAuto;
+  $("fac-desc").addEventListener("input", function(){ descTocada = true; });
+  function marcados(){ return Array.prototype.slice.call(document.querySelectorAll("#fac-trab [data-trab]")).filter(function(c){ return c.checked; }).map(function(c){ return c.dataset.trab; }); }
+  function trabajosDe(ids){ return ids.map(function(id){ return state.trabajos.find(function(x){ return x.id === id; }); }).filter(Boolean); }
+  function lineas(ts){ $("fac-lineas-row").hidden = ts.length < 2; $("fac-lineas").innerHTML = ts.map(function(x){ return escapeHtml(x.desc) + " — " + fmt(x.monto); }).join("<br>"); }
+  function syncTrab(){
+    var ts = trabajosDe(marcados());
+    $("fac-imp").value = Math.round(ts.reduce(function(a,x){ return a + (Number(x.monto)||0); }, 0) * 100) / 100;
+    if(!descTocada) $("fac-desc").value = ts.map(function(x){ return x.desc; }).join("\n");
+    lineas(ts);
+  }
+  if(!t.factura) syncTrab(); else lineas(trabajosDe(incluidos));
+  $("fac-trab").addEventListener("change", syncTrab);
   syncCli(); impacto();
   $("fac-cli").addEventListener("change", syncCli);
   $("fac-em").addEventListener("change", impacto);
@@ -2036,16 +2098,22 @@ function openFacturaTrabajoModal(t){
     var cuit = cuitSel(), imp = parseFloat($("fac-imp").value);
     if(!/^\d{11}$/.test(cuit)){ alert("Revisá el CUIT del cliente (11 números)."); return; }
     if(!(imp > 0)){ alert("Revisá el importe."); return; }
+    var ids = marcados();
+    if(ids.indexOf(t.id) < 0) ids.unshift(t.id);
+    state.trabajos.forEach(function(x){ if(x.facturaDe === t.id && ids.indexOf(x.id) < 0) delete x.facturaDe; });
+    ids.forEach(function(id){ if(id !== t.id){ var x = state.trabajos.find(function(y){ return y.id === id; }); if(x) x.facturaDe = t.id; } });
     t.factura = {
+      trabajos: ids,
       estado: "borrador", cuit: cuit, cliente: state.mono.clientes[cuit] || "",
       desc: $("fac-desc").value.trim() || t.desc, importe: imp,
       fechaEmision: $("fac-em").value || todayISO(), desde: $("fac-desde").value, hasta: $("fac-hasta").value, vto: $("fac-vto").value
     };
     if(!state.mono.planPend) state.mono.planPend = {};
-    state.mono.planPend[t.id] = t.factura.fechaEmision.slice(0,7); // el Planificador usa el mes de emisión previsto
+    ids.forEach(function(id){ state.mono.planPend[id] = t.factura.fechaEmision.slice(0,7); }); // el Planificador usa el mes de emisión previsto
     save(); closeModal(); renderAll();
   });
   if($("fac-borrar")) $("fac-borrar").addEventListener("click", function(){
+    state.trabajos.forEach(function(x){ if(x.facturaDe === t.id) delete x.facturaDe; });
     delete t.factura; save(); closeModal(); renderAll();
   });
   if($("fac-copiar")) $("fac-copiar").addEventListener("click", function(){
@@ -3240,6 +3308,8 @@ function renderPlanificador(){
     if(!state.mono.planPend) state.mono.planPend = {};
     state.mono.planPend[sel.dataset.planPend] = sel.value;
     var tr = state.trabajos.find(function(x){ return x.id === sel.dataset.planPend; });
+    if(tr && tr.facturaDe) tr = state.trabajos.find(function(x){ return x.id === tr.facturaDe; }) || tr;
+    if(tr && tr.factura) (tr.factura.trabajos || [tr.id]).forEach(function(id){ state.mono.planPend[id] = sel.value; });
     if(tr && tr.factura && tr.factura.fechaEmision.slice(0,7) !== sel.value){
       tr.factura.fechaEmision = sel.value === todayISO().slice(0,7) ? todayISO() : sel.value + "-01";
     }
