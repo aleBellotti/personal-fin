@@ -134,7 +134,9 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.screen-area::-webkit-scrollbar,
 .form-row label{font-size:0.8rem;color:var(--muted);font-weight:500}
 .form-row input,.form-row select{font-family:inherit;font-size:1rem;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);width:100%;outline:none}
 .form-row input:focus,.form-row select:focus{border-color:var(--ink)}
-.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.form-grid input,.form-grid select{min-width:0}
+input[type=date]{-webkit-appearance:none;appearance:none;min-height:2.6em}
 .checkbox-row{display:flex;align-items:center;gap:9px;margin-bottom:12px;cursor:pointer;font-size:.9rem}
 .checkbox-row input{width:18px;height:18px;accent-color:var(--ink);flex:0 0 auto;cursor:pointer}
 .btn{border:none;border-radius:10px;padding:13px 16px;font-size:.9rem;font-weight:500;cursor:pointer;font-family:inherit}
@@ -1888,8 +1890,12 @@ function renderTrabajos(){
   list.innerHTML = items.map(function(t){
     var actions = '<button class="btn btn-ghost btn-sm" data-action="editar-x" data-id="'+t.id+'">Editar</button>';
     if(t.estado === "pendiente"){
-      actions = '<button class="btn btn-ghost btn-sm" data-action="cobrar-x" data-id="'+t.id+'">Marcar cobrado</button>' + actions;
+      actions = '<button class="btn btn-ghost btn-sm" data-action="cobrar-x" data-id="'+t.id+'">Marcar cobrado</button>' +
+        '<button class="btn btn-ghost btn-sm" data-action="factura-x" data-id="'+t.id+'">'+(t.factura ? 'Ver factura' : 'Preparar factura')+'</button>' + actions;
     }
+    var facLine = (t.factura && t.estado === "pendiente")
+      ? '<div class="item-meta"><span class="pill pill-enviado">Factura preparada</span><span class="item-date">Emitir ~'+fmtDate(t.factura.fechaEmision)+' · '+escapeHtml(t.factura.cliente || ("CUIT " + t.factura.cuit))+'</span></div>'
+      : '';
     actions += '<button class="btn btn-ghost btn-sm btn-danger" data-action="eliminar-x" data-id="'+t.id+'">Eliminar</button>';
     var cuentaLine = (t.estado === "cobrado" && t.cuenta)
       ? '<span class="item-date">Cobrado en '+accountLabel(t.cuenta)+'</span>'
@@ -1905,6 +1911,7 @@ function renderTrabajos(){
           '<span class="item-date">'+fmtDate(t.fecha)+'</span>' +
         '</div>' +
         (cuentaLine ? '<div class="item-meta">'+cuentaLine+'</div>' : '') +
+        facLine +
         '<div class="item-actions">'+actions+'</div>' +
       '</div>'
     );
@@ -1947,6 +1954,8 @@ document.getElementById("x-list").addEventListener("click", function(ev){
     openCobrarTrabajoModal(trabajo);
   } else if(btn.dataset.action === "editar-x"){
     openEditarTrabajoModal(trabajo);
+  } else if(btn.dataset.action === "factura-x"){
+    openFacturaTrabajoModal(trabajo);
   } else if(btn.dataset.action === "eliminar-x"){
     if(!confirm("¿Eliminar este trabajo? Si ya estaba cobrado, también se borra el movimiento de cobro vinculado.")) return;
     state.trabajos = state.trabajos.filter(function(t){ return t.id !== id; });
@@ -1954,6 +1963,95 @@ document.getElementById("x-list").addEventListener("click", function(ev){
     save(); renderAll();
   }
 });
+
+// --- preparar la factura de un trabajo acordado (borrador; no se emite desde la app) ---
+function facIso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function facTexto(t){
+  var f = t.factura;
+  return "Factura C a emitir en ARCA\n" +
+    "Cliente: " + (f.cliente || "-") + " (CUIT " + impCuit(f.cuit) + ")\n" +
+    "Concepto: Servicios\n" +
+    "Descripción: " + f.desc + "\n" +
+    "Importe total: " + fmt(f.importe) + "\n" +
+    "Período facturado: " + fmtDate(f.desde) + " al " + fmtDate(f.hasta) + "\n" +
+    "Vencimiento del pago: " + fmtDate(f.vto) + "\n" +
+    "Fecha de emisión prevista: " + fmtDate(f.fechaEmision);
+}
+function openFacturaTrabajoModal(t){
+  var hoy = new Date();
+  var f = t.factura || {};
+  var plan = (state.mono.planPend || {})[t.id];
+  var emision = f.fechaEmision || (plan && plan !== todayISO().slice(0,7) ? plan + "-01" : todayISO());
+  var em = new Date(emision + "T12:00:00");
+  var desde = f.desde || facIso(new Date(em.getFullYear(), em.getMonth(), 1));
+  var hasta = f.hasta || facIso(new Date(em.getFullYear(), em.getMonth()+1, 0));
+  var vto = f.vto || facIso(new Date(em.getFullYear(), em.getMonth(), em.getDate()+15));
+  var clientes = monoClientesLista(monoDesde12m());
+  var opts = clientes.map(function(c){
+    var nom = state.mono.clientes[c.cuit] || ("CUIT " + impCuit(c.cuit));
+    return '<option value="'+c.cuit+'"'+(f.cuit===c.cuit?' selected':'')+'>'+escapeHtml(nom)+'</option>';
+  }).join("") + '<option value="otro"'+(f.cuit && !clientes.some(function(c){return c.cuit===f.cuit;})?' selected':'')+'>Otro CUIT…</option>';
+  var root = document.getElementById("modal-root");
+  root.innerHTML =
+    '<div class="modal-overlay" id="modal-overlay"><div class="modal">' +
+      '<div class="modal-head"><h3>'+(t.factura ? 'Factura preparada' : 'Preparar factura')+'</h3><button class="modal-close" id="modal-close">&times;</button></div>' +
+      '<div class="modal-body">' +
+        '<p class="hint-text">Queda como borrador: no se emite nada. Cuando corresponda, me pasás estos datos y la cargamos en ARCA con tu confirmación.</p>' +
+        '<div class="form-row"><label for="fac-cli">Cliente</label><select id="fac-cli">'+opts+'</select></div>' +
+        '<div class="form-row" id="fac-cuit-row"><label for="fac-cuit">CUIT del cliente</label><input id="fac-cuit" inputmode="numeric" placeholder="30-12345678-9" value="'+escapeHtml(f.cuit ? impCuit(f.cuit) : '')+'"></div>' +
+        '<div class="form-row"><label for="fac-desc">Descripción</label><input id="fac-desc" value="'+escapeHtml(f.desc || t.desc)+'"></div>' +
+        '<div class="form-grid">' +
+          '<div class="form-row"><label for="fac-imp">Importe total</label><input id="fac-imp" type="number" step="0.01" value="'+(f.importe || t.monto)+'"></div>' +
+          '<div class="form-row"><label for="fac-em">Emitir el</label><input id="fac-em" type="date" value="'+emision+'"></div>' +
+          '<div class="form-row"><label for="fac-desde">Período desde</label><input id="fac-desde" type="date" value="'+desde+'"></div>' +
+          '<div class="form-row"><label for="fac-hasta">Período hasta</label><input id="fac-hasta" type="date" value="'+hasta+'"></div>' +
+        '</div>' +
+        '<div class="form-row"><label for="fac-vto">Vencimiento del pago</label><input id="fac-vto" type="date" value="'+vto+'"></div>' +
+        '<p class="hint-text" id="fac-impacto"></p>' +
+      '</div>' +
+      '<div class="modal-foot" style="flex-wrap:wrap">' +
+        (t.factura ? '<button class="btn btn-ghost" id="fac-copiar" style="flex:1 1 100%">Copiar datos para emitir</button>' : '') +
+        (t.factura ? '<button class="btn btn-ghost btn-danger" id="fac-borrar" style="flex:1">Quitar</button>' : '<button class="btn btn-ghost" id="modal-cancel" style="flex:1">Cancelar</button>') +
+        '<button class="btn btn-primary" id="modal-save" style="flex:1">Guardar borrador</button>' +
+      '</div>' +
+    '</div></div>';
+  var $ = function(id){ return document.getElementById(id); };
+  function cuitSel(){ return $("fac-cli").value === "otro" ? $("fac-cuit").value.replace(/\D/g,"") : $("fac-cli").value; }
+  function syncCli(){ $("fac-cuit-row").hidden = $("fac-cli").value !== "otro"; }
+  function impacto(){
+    var em = $("fac-em").value, imp = parseFloat($("fac-imp").value) || 0;
+    if(!em){ $("fac-impacto").textContent = ""; return; }
+    var r = planRecats().find(function(x){ return em >= x.desde && em <= x.hasta; });
+    $("fac-impacto").textContent = r ? "Si la emitís el " + fmtDate(em) + ", entra en la recategorización de " + r.nombre.toLowerCase() + ". Mirá el Planificador de Monotributo para ver el efecto." : "";
+  }
+  syncCli(); impacto();
+  $("fac-cli").addEventListener("change", syncCli);
+  $("fac-em").addEventListener("change", impacto);
+  bindOverlayClose($("modal-overlay"));
+  $("modal-close").addEventListener("click", closeModal);
+  if($("modal-cancel")) $("modal-cancel").addEventListener("click", closeModal);
+  $("modal-save").addEventListener("click", function(){
+    var cuit = cuitSel(), imp = parseFloat($("fac-imp").value);
+    if(!/^\d{11}$/.test(cuit)){ alert("Revisá el CUIT del cliente (11 números)."); return; }
+    if(!(imp > 0)){ alert("Revisá el importe."); return; }
+    t.factura = {
+      estado: "borrador", cuit: cuit, cliente: state.mono.clientes[cuit] || "",
+      desc: $("fac-desc").value.trim() || t.desc, importe: imp,
+      fechaEmision: $("fac-em").value || todayISO(), desde: $("fac-desde").value, hasta: $("fac-hasta").value, vto: $("fac-vto").value
+    };
+    if(!state.mono.planPend) state.mono.planPend = {};
+    state.mono.planPend[t.id] = t.factura.fechaEmision.slice(0,7); // el Planificador usa el mes de emisión previsto
+    save(); closeModal(); renderAll();
+  });
+  if($("fac-borrar")) $("fac-borrar").addEventListener("click", function(){
+    delete t.factura; save(); closeModal(); renderAll();
+  });
+  if($("fac-copiar")) $("fac-copiar").addEventListener("click", function(){
+    var txt = facTexto(t), btn = this;
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function(){ btn.textContent = "Copiado ✓"; })
+      .catch(function(){ prompt("Copiá estos datos:", txt); });
+  });
+}
 
 function openCobrarTrabajoModal(trabajo){
   var root = document.getElementById("modal-root");
@@ -3139,6 +3237,10 @@ function renderPlanificador(){
     var sel = ev.target.closest("[data-plan-pend]"); if(!sel) return;
     if(!state.mono.planPend) state.mono.planPend = {};
     state.mono.planPend[sel.dataset.planPend] = sel.value;
+    var tr = state.trabajos.find(function(x){ return x.id === sel.dataset.planPend; });
+    if(tr && tr.factura && tr.factura.fechaEmision.slice(0,7) !== sel.value){
+      tr.factura.fechaEmision = sel.value === todayISO().slice(0,7) ? todayISO() : sel.value + "-01";
+    }
     save(); renderPlanificador();
   });
   document.getElementById("sim-add").addEventListener("click", function(){
