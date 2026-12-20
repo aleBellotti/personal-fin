@@ -250,6 +250,8 @@ details.cfg[open] summary::after{transform:rotate(45deg)}
 .rv-monto span{font-size:.8rem;color:var(--muted)}
 .rv-monto b{font-size:1.1rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rv-monto small{font-size:.78rem;color:var(--muted)}
+.fac-textarea{font-family:inherit;font-size:1rem;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);width:100%;resize:vertical;outline:none}
+.fac-textarea:focus{border-color:var(--ink)}
 .rv-links{gap:14px}
 .rv-links a{color:var(--ink);font-weight:500;font-size:.82rem;text-decoration:underline;text-underline-offset:2px}
 /* monotributo */
@@ -1971,7 +1973,7 @@ function facTexto(t){
   return "Factura C a emitir en ARCA\n" +
     "Cliente: " + (f.cliente || "-") + " (CUIT " + impCuit(f.cuit) + ")\n" +
     "Concepto: Servicios\n" +
-    "Descripción: " + f.desc + "\n" +
+    "Servicio prestado: " + f.desc + "\n" +
     "Importe total: " + fmt(f.importe) + "\n" +
     "Período facturado: " + fmtDate(f.desde) + " al " + fmtDate(f.hasta) + "\n" +
     "Vencimiento del pago: " + fmtDate(f.vto) + "\n" +
@@ -1999,7 +2001,7 @@ function openFacturaTrabajoModal(t){
         '<p class="hint-text">Queda como borrador: no se emite nada. Cuando corresponda, me pasás estos datos y la cargamos en ARCA con tu confirmación.</p>' +
         '<div class="form-row"><label for="fac-cli">Cliente</label><select id="fac-cli">'+opts+'</select></div>' +
         '<div class="form-row" id="fac-cuit-row"><label for="fac-cuit">CUIT del cliente</label><input id="fac-cuit" inputmode="numeric" placeholder="30-12345678-9" value="'+escapeHtml(f.cuit ? impCuit(f.cuit) : '')+'"></div>' +
-        '<div class="form-row"><label for="fac-desc">Descripción</label><input id="fac-desc" value="'+escapeHtml(f.desc || t.desc)+'"></div>' +
+        '<div class="form-row"><label for="fac-desc">Servicio prestado <small style="font-weight:400">(el texto que figura en la factura)</small></label><textarea id="fac-desc" rows="3" class="fac-textarea" placeholder="Ej: Programación y puesta en marcha de controladores BMS para UMAs 3, 4 y 5">'+escapeHtml(f.desc || t.desc)+'</textarea></div>' +
         '<div class="form-grid">' +
           '<div class="form-row"><label for="fac-imp">Importe total</label><input id="fac-imp" type="number" step="0.01" value="'+(f.importe || t.monto)+'"></div>' +
           '<div class="form-row"><label for="fac-em">Emitir el</label><input id="fac-em" type="date" value="'+emision+'"></div>' +
