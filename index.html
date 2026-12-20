@@ -243,6 +243,11 @@ details.cfg[open] summary::after{transform:rotate(45deg)}
 .plan-pend-bot small{display:block;color:var(--muted);font-size:.78rem;margin-top:4px}
 #plan-consejos .mono-alert{margin:0 0 8px}
 
+.rv-montos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:8px 0 12px}
+.rv-monto{background:var(--surface-2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.rv-monto span{font-size:.8rem;color:var(--muted)}
+.rv-monto b{font-size:1.1rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-monto small{font-size:.78rem;color:var(--muted)}
 .rv-links{gap:14px}
 .rv-links a{color:var(--ink);font-weight:500;font-size:.82rem;text-decoration:underline;text-underline-offset:2px}
 /* monotributo */
@@ -404,6 +409,10 @@ details.cfg[open] summary::after{transform:rotate(45deg)}
   <div class="panel" id="panel-rendiciones">
     <div class="card" id="rv-card">
       <div class="hero-label" style="margin-bottom:4px">Rendición de viáticos</div>
+      <div class="rv-montos">
+        <div class="rv-monto" id="rv-lista-box"><span>Lista para mandar</span><b id="rv-lista">$0,00</b><small id="rv-lista-sub">—</small></div>
+        <div class="rv-monto" id="rv-curso-box"><span>En curso</span><b id="rv-curso">—</b><small id="rv-curso-sub">Tocá Actualizar</small></div>
+      </div>
       <p class="hint-text" id="rv-estado" style="margin:0 0 10px">Subí los comprobantes a la carpeta "Viaticos comprobanes" y pedí la rendición.</p>
       <div class="form-row" id="rv-nota-row" style="margin-bottom:10px"><label for="rv-nota">Nota para la rendición (opcional)</label><input id="rv-nota" type="text" placeholder="Ej: incluir los de la semana del 21 al 27"></div>
       <div class="btn-row" style="margin-top:0">
@@ -2300,6 +2309,26 @@ document.getElementById("nav-config").addEventListener("click", openSettingsModa
 
 // --- rendiciones de viáticos: pedido y carga automática (vía Apps Script) ---
 var rvEstadoTxt = "";
+var rvEnCurso = null;
+try{ rvEnCurso = JSON.parse(localStorage.getItem("rendiciones_rv_encurso") || "null"); }catch(e){}
+function renderRvMontos(){
+  var el = document.getElementById("rv-lista"); if(!el) return;
+  var listas = state.expenses.filter(function(e){ return e.rendicion && e.estado === "cargado"; });
+  var tot = listas.reduce(function(t,e){ return t + (Number(e.monto)||0); }, 0);
+  el.textContent = maskFmt(tot);
+  document.getElementById("rv-lista-sub").textContent = listas.length
+    ? (listas.length === 1 ? (listas[0].rendicion.cantidad || 0) + " comprobantes · " + fmtDate(listas[0].fecha) : listas.length + " rendiciones sin mandar")
+    : "Nada pendiente de mandar";
+  var c = document.getElementById("rv-curso"), cs = document.getElementById("rv-curso-sub");
+  if(!rvEnCurso){ c.textContent = "—"; cs.textContent = "Tocá Actualizar"; return; }
+  c.textContent = rvEnCurso.cantidad ? maskFmt(rvEnCurso.total) : "$0,00";
+  var partes = [];
+  partes.push(rvEnCurso.cantidad === 1 ? "1 comprobante" : rvEnCurso.cantidad + " comprobantes");
+  if(rvEnCurso.sinLeer) partes.push(rvEnCurso.sinLeer + " sin leer todavía");
+  if(rvEnCurso.duplicados) partes.push(rvEnCurso.duplicados + " repetido" + (rvEnCurso.duplicados===1?"":"s"));
+  cs.textContent = rvEnCurso.cantidad ? partes.join(" · ") : "La bandeja no tiene comprobantes nuevos";
+}
+
 function rvSetEstado(txt, clase){
   var el = document.getElementById("rv-estado");
   el.className = "hint-text" + (clase ? " " + clase : "");
@@ -2336,6 +2365,8 @@ function rvBuscar(silencioso){
   if(!silencioso) rvSetEstado("Buscando…");
   return sheetsCall(cfg, { action:"rendiciones" }).then(function(j){
     var nuevas = rvImportar(j.rendiciones || []);
+    if(j.enCurso){ rvEnCurso = j.enCurso; try{ localStorage.setItem("rendiciones_rv_encurso", JSON.stringify(j.enCurso)); }catch(e){} }
+    renderRvMontos();
     var pend = j.solicitudes || [];
     if(nuevas) rvSetEstado(nuevas === 1 ? "Se cargó 1 rendición nueva en la lista de gastos." : "Se cargaron " + nuevas + " rendiciones nuevas.", "");
     else if(pend.length) rvSetEstado("Pedido enviado el " + new Date(pend[0].fecha).toLocaleDateString("es-AR",{day:"numeric",month:"long"}) + ". Te aviso acá cuando esté lista.", "");
@@ -3134,6 +3165,7 @@ function renderAll(){
   renderUsd();
   renderMono();
   renderAnalisis();
+  renderRvMontos();
   if(!document.getElementById("mono-v-plan").hidden) renderPlanificador();
 }
 

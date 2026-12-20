@@ -8,6 +8,8 @@ const CHUNK = 40000; // una celda admite 50000 caracteres
 // Carpeta "Viaticos" de Google Drive: ahí quedan los pedidos de rendición
 // y cada rendición lista en su subcarpeta "Rendición dd-mm-aaaa" con un rendicion.json
 const VIATICOS_FOLDER_ID = '1tII4H85_l_YPbP7CYtrL8Tu-9PiEnEOl';
+// Carpeta "Viaticos comprobanes": bandeja donde se suben los escaneos durante la semana
+const BANDEJA_FOLDER_ID = '1uyZG2SIyqP8Uj23evylHtBa_hOEAGGtk';
 
 function doGet() {
   return out({ ok: true, msg: 'Respaldo activo' });
@@ -173,5 +175,41 @@ function listarRendiciones() {
     else { delete sol._fileId; pendientes.push(sol); }
   });
   rendiciones.sort(function (a, b) { return String(b.fecha).localeCompare(String(a.fecha)); });
-  return { ok: true, rendiciones: rendiciones, solicitudes: pendientes };
+  return { ok: true, rendiciones: rendiciones, solicitudes: pendientes, enCurso: rendicionEnCurso(carpeta, rendiciones) };
+}
+
+// Comprobantes subidos a la bandeja que todavía no entraron en ninguna rendición.
+// Los montos los anota la tarea nocturna en "en-curso.json" (carpeta Viaticos).
+function rendicionEnCurso(carpeta, rendiciones) {
+  const rendidos = {};
+  rendiciones.forEach(function (r) {
+    (r.items || []).forEach(function (it) { if (it.archivoId) rendidos[it.archivoId] = true; });
+    (r.duplicadosDescartados || []).forEach(function (id) { rendidos[id] = true; });
+  });
+  const leidos = {};
+  let actualizado = null;
+  const fs = carpeta.getFilesByName('en-curso.json');
+  while (fs.hasNext()) {
+    const f = fs.next();
+    if (f.isTrashed()) continue;
+    try {
+      const j = JSON.parse(f.getBlob().getDataAsString());
+      if (!actualizado || String(j.actualizado) > String(actualizado)) {
+        actualizado = j.actualizado;
+        (j.items || []).forEach(function (it) { if (it.archivoId) leidos[it.archivoId] = it; });
+        (j.duplicadosDescartados || []).forEach(function (id) { leidos[id] = { duplicado: true }; });
+      }
+    } catch (e) {}
+  }
+  let cantidad = 0, total = 0, sinLeer = 0, duplicados = 0;
+  const it = DriveApp.getFolderById(BANDEJA_FOLDER_ID).getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    if (f.isTrashed() || rendidos[f.getId()]) continue;
+    const l = leidos[f.getId()];
+    if (l && l.duplicado) { duplicados++; continue; }
+    cantidad++;
+    if (l) total += Number(l.importe) || 0; else sinLeer++;
+  }
+  return { cantidad: cantidad, total: Math.round(total * 100) / 100, sinLeer: sinLeer, duplicados: duplicados, actualizado: actualizado };
 }
