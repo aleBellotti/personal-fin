@@ -2309,7 +2309,17 @@ function rvImportar(lista){
   var nuevas = 0;
   lista.forEach(function(r){
     if(!r || !r.id || !(Number(r.total) > 0)) return;
-    if(state.expenses.some(function(e){ return e.rendicion && e.rendicion.id === r.id; })) return;
+    var previa = state.expenses.find(function(e){ return e.rendicion && e.rendicion.id === r.id; });
+    if(previa){
+      // si la rendición se rearmó y todavía no se mandó, se actualizan monto y links
+      if(previa.estado === "cargado" && (Number(previa.monto) !== Number(r.total) || previa.rendicion.pdfUrl !== r.pdfUrl)){
+        previa.monto = Number(r.total);
+        previa.rendicion.pdfUrl = r.pdfUrl || ""; previa.rendicion.planillaUrl = r.planillaUrl || "";
+        previa.rendicion.cantidad = r.cantidad || (r.items||[]).length;
+        nuevas++;
+      }
+      return;
+    }
     state.expenses.push({
       id: uid(), desc: r.descripcion || ("Rendición viáticos " + fmtDate(r.fecha)), monto: Number(r.total), fecha: r.fecha || todayISO(),
       categoria: "Viáticos", estado: "cargado", pagadoPorMi: true, cuenta: "citi", codigo: null, tipo: null, log: [],
