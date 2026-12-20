@@ -243,6 +243,8 @@ details.cfg[open] summary::after{transform:rotate(45deg)}
 .plan-pend-bot small{display:block;color:var(--muted);font-size:.78rem;margin-top:4px}
 #plan-consejos .mono-alert{margin:0 0 8px}
 
+.rv-links{gap:14px}
+.rv-links a{color:var(--ink);font-weight:500;font-size:.82rem;text-decoration:underline;text-underline-offset:2px}
 /* monotributo */
 .mono-alert{font-size:.8rem;line-height:1.45;padding:11px 13px;border-radius:10px;margin:4px 0 14px}
 .mono-alert.ok{background:var(--good-bg);color:var(--good)}
@@ -400,6 +402,15 @@ details.cfg[open] summary::after{transform:rotate(45deg)}
   </div>
 
   <div class="panel" id="panel-rendiciones">
+    <div class="card" id="rv-card">
+      <div class="hero-label" style="margin-bottom:4px">Rendición de viáticos</div>
+      <p class="hint-text" id="rv-estado" style="margin:0 0 10px">Subí los comprobantes a la carpeta "Viaticos comprobanes" y pedí la rendición.</p>
+      <div class="form-row" id="rv-nota-row" style="margin-bottom:10px"><label for="rv-nota">Nota para la rendición (opcional)</label><input id="rv-nota" type="text" placeholder="Ej: incluir los de la semana del 21 al 27"></div>
+      <div class="btn-row" style="margin-top:0">
+        <button class="btn btn-primary" id="rv-solicitar" style="flex:2">Solicitar rendición</button>
+        <button class="btn btn-ghost" id="rv-buscar" style="flex:1">Actualizar</button>
+      </div>
+    </div>
     <div class="disclosure" id="r-add-disclosure">
       <button class="disclosure-btn" id="r-add-disclosure-btn">
         <span>+ Nuevo gasto a rendir</span>
@@ -1366,6 +1377,7 @@ function renderExpenses(){
         '</div>' +
         '<div class="item-meta">'+origenLine+'</div>' +
         (codeLine ? '<div class="item-meta">'+codeLine+'</div>' : '') +
+        (e.rendicion ? '<div class="item-meta rv-links">'+(e.rendicion.pdfUrl ? '<a href="'+escapeHtml(e.rendicion.pdfUrl)+'" target="_blank" rel="noopener">PDF para mandar</a>' : '')+(e.rendicion.planillaUrl ? '<a href="'+escapeHtml(e.rendicion.planillaUrl)+'" target="_blank" rel="noopener">Planilla</a>' : '')+'<span class="item-date">'+(e.rendicion.cantidad||0)+' comprobantes</span></div>' : '') +
         (actions ? '<div class="item-actions">'+actions+'</div>' : '') +
       '</div>'
     );
@@ -2286,7 +2298,66 @@ document.querySelectorAll(".nav-btn[data-tab]").forEach(function(btn){
 });
 document.getElementById("nav-config").addEventListener("click", openSettingsModal);
 
+// --- rendiciones de viáticos: pedido y carga automática (vía Apps Script) ---
+var rvEstadoTxt = "";
+function rvSetEstado(txt, clase){
+  var el = document.getElementById("rv-estado");
+  el.className = "hint-text" + (clase ? " " + clase : "");
+  el.textContent = txt;
+}
+function rvImportar(lista){
+  var nuevas = 0;
+  lista.forEach(function(r){
+    if(!r || !r.id || !(Number(r.total) > 0)) return;
+    if(state.expenses.some(function(e){ return e.rendicion && e.rendicion.id === r.id; })) return;
+    state.expenses.push({
+      id: uid(), desc: r.descripcion || ("Rendición viáticos " + fmtDate(r.fecha)), monto: Number(r.total), fecha: r.fecha || todayISO(),
+      categoria: "Viáticos", estado: "cargado", pagadoPorMi: true, cuenta: "citi", codigo: null, tipo: null, log: [],
+      rendicion: { id: r.id, pdfUrl: r.pdfUrl || "", planillaUrl: r.planillaUrl || "", carpetaUrl: r.carpetaUrl || "", cantidad: r.cantidad || (r.items||[]).length }
+    });
+    nuevas++;
+  });
+  if(nuevas){ save(); renderAll(); }
+  return nuevas;
+}
+function rvBuscar(silencioso){
+  var cfg = getSheetsCfg();
+  if(!cfg){ if(!silencioso) rvSetEstado("Para usar esto, conectá Google Sheets en Configuración → Respaldo y copias.", "warn-text"); return Promise.resolve(); }
+  if(!silencioso) rvSetEstado("Buscando…");
+  return sheetsCall(cfg, { action:"rendiciones" }).then(function(j){
+    var nuevas = rvImportar(j.rendiciones || []);
+    var pend = j.solicitudes || [];
+    if(nuevas) rvSetEstado(nuevas === 1 ? "Se cargó 1 rendición nueva en la lista de gastos." : "Se cargaron " + nuevas + " rendiciones nuevas.", "");
+    else if(pend.length) rvSetEstado("Pedido enviado el " + new Date(pend[0].fecha).toLocaleDateString("es-AR",{day:"numeric",month:"long"}) + ". Te aviso acá cuando esté lista.", "");
+    else rvSetEstado("No hay pedidos pendientes. Subí los comprobantes a la carpeta \"Viaticos comprobanes\" y pedí la rendición.", "");
+    document.getElementById("rv-solicitar").disabled = pend.length > 0;
+    document.getElementById("rv-nota-row").hidden = pend.length > 0;
+  }).catch(function(err){
+    if(String(err.message||err).indexOf("Acción desconocida") >= 0)
+      rvSetEstado("Falta actualizar el Apps Script de Google Sheets para usar esta función.", "warn-text");
+    else if(!silencioso) rvSetEstado("No se pudo consultar: " + (err.message || err), "warn-text");
+  });
+}
+document.getElementById("rv-solicitar").addEventListener("click", function(){
+  var cfg = getSheetsCfg();
+  if(!cfg){ rvSetEstado("Para usar esto, conectá Google Sheets en Configuración → Respaldo y copias.", "warn-text"); return; }
+  var btn = this; btn.disabled = true;
+  sheetsCall(cfg, { action:"solicitar_rendicion", nota: document.getElementById("rv-nota").value.trim() }).then(function(j){
+    document.getElementById("rv-nota").value = "";
+    rvSetEstado(j.yaPedida ? "Ya había un pedido en curso. Te aviso acá cuando esté lista." : "Listo, pedido enviado. Cuando la rendición esté armada se carga sola en esta lista.", "");
+    document.getElementById("rv-nota-row").hidden = true;
+  }).catch(function(err){
+    btn.disabled = false;
+    rvSetEstado(String(err.message||err).indexOf("Acción desconocida") >= 0 ? "Falta actualizar el Apps Script de Google Sheets para usar esta función." : "No se pudo enviar el pedido: " + (err.message || err), "warn-text");
+  });
+});
+document.getElementById("rv-buscar").addEventListener("click", function(){ rvBuscar(false); });
+
 // --- tocar un ítem del Resumen lleva a su pestaña ---
+var rvBuscado = false;
+document.querySelector('.nav-btn[data-tab="rendiciones"]').addEventListener("click", function(){
+  if(!rvBuscado && cloudReady){ rvBuscado = true; rvBuscar(true); }
+});
 function irATab(tab, filtro){
   var btn = document.querySelector('.nav-btn[data-tab="'+tab+'"]');
   if(!btn) return;

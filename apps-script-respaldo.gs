@@ -5,6 +5,9 @@
  */
 const TOKEN = 'CAMBIA-ESTA-CLAVE';
 const CHUNK = 40000; // una celda admite 50000 caracteres
+// Carpeta "Viaticos" de Google Drive: ahí quedan los pedidos de rendición
+// y cada rendición lista en su subcarpeta "Rendición dd-mm-aaaa" con un rendicion.json
+const VIATICOS_FOLDER_ID = '1tII4H85_l_YPbP7CYtrL8Tu-9PiEnEOl';
 
 function doGet() {
   return out({ ok: true, msg: 'Respaldo activo' });
@@ -19,6 +22,8 @@ function doPost(e) {
     if (req.action === 'ping') return out({ ok: true });
     if (req.action === 'backup') return out(backup(req.data));
     if (req.action === 'restore') return out(restore());
+    if (req.action === 'solicitar_rendicion') return out(solicitarRendicion(req.nota));
+    if (req.action === 'rendiciones') return out(listarRendiciones());
     return out({ ok: false, error: 'Acción desconocida' });
   } catch (err) {
     return out({ ok: false, error: String(err) });
@@ -115,4 +120,58 @@ function restore() {
   const filas = js.getRange(1, 1, n, 1).getValues();
   const txt = filas.slice(1).map(function (f) { return f[0]; }).join('');
   return { ok: true, fecha: String(filas[0][0]), data: JSON.parse(txt) };
+}
+
+// ---------- rendiciones de viáticos ----------
+
+// La app pide una rendición: queda un archivo solicitud-<id>.json en la carpeta Viaticos
+function solicitarRendicion(nota) {
+  const carpeta = DriveApp.getFolderById(VIATICOS_FOLDER_ID);
+  const pendiente = buscarSolicitudes(carpeta);
+  if (pendiente.length) return { ok: true, yaPedida: true, solicitud: pendiente[0] };
+  const ahora = new Date();
+  const sol = {
+    id: 'sol-' + ahora.getTime(),
+    fecha: ahora.toISOString(),
+    nota: String(nota || '').slice(0, 500),
+    estado: 'pendiente'
+  };
+  carpeta.createFile('solicitud-' + sol.id + '.json', JSON.stringify(sol), 'application/json');
+  return { ok: true, solicitud: sol };
+}
+
+function buscarSolicitudes(carpeta) {
+  const lista = [];
+  const it = carpeta.getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    if (/^solicitud-.*\.json$/.test(f.getName())) {
+      try { const j = JSON.parse(f.getBlob().getDataAsString()); j._fileId = f.getId(); lista.push(j); } catch (e) {}
+    }
+  }
+  return lista;
+}
+
+// La app busca las rendiciones listas (cada subcarpeta "Rendición ..." con su rendicion.json)
+function listarRendiciones() {
+  const carpeta = DriveApp.getFolderById(VIATICOS_FOLDER_ID);
+  const rendiciones = [];
+  const subs = carpeta.getFolders();
+  while (subs.hasNext()) {
+    const sub = subs.next();
+    if (!/^Rendici[oó]n /i.test(sub.getName())) continue;
+    const fs = sub.getFilesByName('rendicion.json');
+    if (!fs.hasNext()) continue;
+    try { rendiciones.push(JSON.parse(fs.next().getBlob().getDataAsString())); } catch (e) {}
+  }
+  // los pedidos ya resueltos se mandan a la papelera
+  const resueltas = {};
+  rendiciones.forEach(function (r) { if (r.solicitudId) resueltas[r.solicitudId] = r.id; });
+  const pendientes = [];
+  buscarSolicitudes(carpeta).forEach(function (sol) {
+    if (resueltas[sol.id]) { try { DriveApp.getFileById(sol._fileId).setTrashed(true); } catch (e) {} }
+    else { delete sol._fileId; pendientes.push(sol); }
+  });
+  rendiciones.sort(function (a, b) { return String(b.fecha).localeCompare(String(a.fecha)); });
+  return { ok: true, rendiciones: rendiciones, solicitudes: pendientes };
 }
