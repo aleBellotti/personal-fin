@@ -1395,7 +1395,7 @@ function renderExpenses(){
         '</div>' +
         '<div class="item-meta">'+origenLine+'</div>' +
         (codeLine ? '<div class="item-meta">'+codeLine+'</div>' : '') +
-        (e.rendicion ? '<div class="item-meta rv-links">'+(e.rendicion.pdfUrl ? '<a href="'+escapeHtml(e.rendicion.pdfUrl)+'" target="_blank" rel="noopener">PDF para mandar</a>' : '')+(e.rendicion.planillaUrl ? '<a href="'+escapeHtml(e.rendicion.planillaUrl)+'" target="_blank" rel="noopener">Planilla</a>' : '')+'<span class="item-date">'+(e.rendicion.cantidad||0)+' comprobantes</span></div>' : '') +
+        (e.rendicion ? '<div class="item-meta rv-links">'+(e.rendicion.pdfUrl ? '<a href="'+escapeHtml(driveDescarga(e.rendicion.pdfUrl))+'" target="_blank" rel="noopener">Descargar PDF</a>' : '')+(e.rendicion.planillaUrl ? '<a href="'+escapeHtml(e.rendicion.planillaUrl)+'" target="_blank" rel="noopener">Planilla</a>' : '')+'<span class="item-date">'+(e.rendicion.cantidad||0)+' comprobantes</span></div>' : '') +
         (actions ? '<div class="item-actions">'+actions+'</div>' : '') +
       '</div>'
     );
@@ -1991,6 +1991,11 @@ function facTexto(t){
     "Período facturado: " + fmtDate(f.desde) + " al " + fmtDate(f.hasta) + "\n" +
     "Vencimiento del pago: " + fmtDate(f.vto) + "\n" +
     "Fecha de emisión prevista: " + fmtDate(f.fechaEmision);
+}
+// convierte un enlace de vista de Drive en descarga directa (en el celular la vista previa a veces no baja el archivo)
+function driveDescarga(url){
+  var m = /\/file\/d\/([\w-]+)/.exec(url || "");
+  return m ? "https://drive.google.com/uc?export=download&id=" + m[1] : url;
 }
 // mantiene coherentes las facturas agrupadas (trabajos borrados, cobrados o cambiados)
 function facSanear(){
