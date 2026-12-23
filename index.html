@@ -1357,7 +1357,12 @@ function pillForEstado(estado){
 
 function renderExpenses(){
   var list = document.getElementById("r-list");
-  var items = state.expenses.slice().sort(function(a,b){ return b.fecha.localeCompare(a.fecha); });
+  // primero lo que requiere acción: cargado → enviado → pendiente de pago → pagado; dentro de cada estado, lo más nuevo arriba
+  var ordenEstado = {cargado:0, enviado:1, pendiente:2, pagado:3};
+  var items = state.expenses.slice().sort(function(a,b){
+    var d = (ordenEstado[a.estado] ?? 9) - (ordenEstado[b.estado] ?? 9);
+    return d || b.fecha.localeCompare(a.fecha);
+  });
   if(rFilter !== "todos") items = items.filter(function(e){ return e.estado === rFilter; });
   document.getElementById("r-count").textContent = "("+items.length+")";
 
@@ -1885,7 +1890,12 @@ function renderTrabajos(){
   document.getElementById("extras-pendiente-valor").textContent = "+ " + fmt(computeExtrasPendiente());
 
   var list = document.getElementById("x-list");
-  var items = state.trabajos.slice().sort(function(a,b){ return b.fecha.localeCompare(a.fecha); });
+  // primero los acordados (por cobrar), después los cobrados; dentro de cada estado, lo más nuevo arriba
+  var ordenEstado = {pendiente:0, cobrado:1};
+  var items = state.trabajos.slice().sort(function(a,b){
+    var d = (ordenEstado[a.estado] ?? 9) - (ordenEstado[b.estado] ?? 9);
+    return d || b.fecha.localeCompare(a.fecha);
+  });
   if(xFilter !== "todos") items = items.filter(function(t){ return t.estado === xFilter; });
   document.getElementById("x-count").textContent = "("+items.length+")";
 
