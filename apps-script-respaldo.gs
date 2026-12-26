@@ -202,14 +202,22 @@ function rendicionEnCurso(carpeta, rendiciones) {
     } catch (e) {}
   }
   let cantidad = 0, total = 0, sinLeer = 0, duplicados = 0;
+  const items = [];
   const it = DriveApp.getFolderById(BANDEJA_FOLDER_ID).getFiles();
   while (it.hasNext()) {
     const f = it.next();
     if (f.isTrashed() || rendidos[f.getId()]) continue;
     const l = leidos[f.getId()];
-    if (l && l.duplicado) { duplicados++; continue; }
+    const base = { archivoId: f.getId(), archivo: f.getName(), subido: f.getDateCreated().toISOString() };
+    if (l && l.duplicado) { duplicados++; base.estado = 'repetido'; items.push(base); continue; }
     cantidad++;
-    if (l) total += Number(l.importe) || 0; else sinLeer++;
+    if (l) {
+      total += Number(l.importe) || 0;
+      base.estado = 'leido'; base.nro = l.nro || ''; base.tipo = l.tipo || ''; base.proveedor = l.proveedor || '';
+      base.importe = Number(l.importe) || 0; base.fecha = l.fecha || '';
+    } else { sinLeer++; base.estado = 'sin_leer'; }
+    items.push(base);
   }
-  return { cantidad: cantidad, total: Math.round(total * 100) / 100, sinLeer: sinLeer, duplicados: duplicados, actualizado: actualizado };
+  items.sort(function (a, b) { return String(a.fecha || a.subido).localeCompare(String(b.fecha || b.subido)); });
+  return { cantidad: cantidad, total: Math.round(total * 100) / 100, sinLeer: sinLeer, duplicados: duplicados, actualizado: actualizado, items: items };
 }

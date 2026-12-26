@@ -250,6 +250,17 @@ details.cfg[open] summary::after{transform:rotate(45deg)}
 .rv-monto span{font-size:.8rem;color:var(--muted)}
 .rv-monto b{font-size:1.1rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rv-monto small{font-size:.78rem;color:var(--muted)}
+.rv-det{background:var(--surface-2);border-radius:12px;margin:-4px 0 12px;font-size:.85rem}
+.rv-det summary{cursor:pointer;padding:9px 12px;color:var(--muted);list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rv-det summary::-webkit-details-marker{display:none}
+.rv-det summary::after{content:"";width:6px;height:6px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform .15s ease;flex:0 0 auto}
+.rv-det[open] summary::after{transform:rotate(45deg)}
+.rv-det-list{padding:0 12px 8px}
+.rv-det-item{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.rv-det-item a{color:var(--ink);text-decoration:none;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rv-det-item small{display:block;color:var(--muted);font-size:.76rem}
+.rv-det-item b{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rv-det-item.rep{opacity:.6}
 .fac-textarea{font-family:inherit;font-size:1rem;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);width:100%;resize:vertical;outline:none}
 .fac-textarea:focus{border-color:var(--ink)}
 .fac-trab{border:1px solid var(--line);border-radius:10px;padding:4px 12px;background:var(--surface)}
@@ -422,6 +433,7 @@ details.cfg[open] summary::after{transform:rotate(45deg)}
         <div class="rv-monto" id="rv-lista-box"><span>Lista para mandar</span><b id="rv-lista">$0,00</b><small id="rv-lista-sub">—</small></div>
         <div class="rv-monto" id="rv-curso-box"><span>En curso</span><b id="rv-curso">—</b><small id="rv-curso-sub">Tocá Actualizar</small></div>
       </div>
+      <details class="rv-det" id="rv-det" hidden><summary><span id="rv-det-sum">Ver comprobantes en curso</span></summary><div id="rv-det-list" class="rv-det-list"></div></details>
       <p class="hint-text" id="rv-estado" style="margin:0 0 10px">Subí los comprobantes a la carpeta "Viaticos comprobanes" y pedí la rendición.</p>
       <div class="form-row" id="rv-nota-row" style="margin-bottom:10px"><label for="rv-nota">Nota para la rendición (opcional)</label><input id="rv-nota" type="text" placeholder="Ej: incluir los de la semana del 21 al 27"></div>
       <div class="btn-row" style="margin-top:0">
@@ -2500,6 +2512,30 @@ function renderRvMontos(){
   if(rvEnCurso.sinLeer) partes.push(rvEnCurso.sinLeer + " sin leer todavía");
   if(rvEnCurso.duplicados) partes.push(rvEnCurso.duplicados + " repetido" + (rvEnCurso.duplicados===1?"":"s"));
   cs.textContent = rvEnCurso.cantidad ? partes.join(" · ") : "La bandeja no tiene comprobantes nuevos";
+  renderRvDetalle();
+}
+function renderRvDetalle(){
+  var det = document.getElementById("rv-det"); if(!det) return;
+  var items = (rvEnCurso && rvEnCurso.items) || [];
+  det.hidden = !items.length;
+  if(!items.length) return;
+  var n = items.filter(function(i){ return i.estado !== "repetido"; }).length;
+  document.getElementById("rv-det-sum").textContent = "Ver los " + n + " comprobante" + (n===1?"":"s") + " ya cargado" + (n===1?"":"s");
+  document.getElementById("rv-det-list").innerHTML = items.map(function(i){
+    var url = "https://drive.google.com/file/d/" + encodeURIComponent(i.archivoId) + "/view";
+    var titulo, sub, monto = "";
+    if(i.estado === "leido"){
+      titulo = i.proveedor || i.archivo;
+      sub = (i.fecha ? fmtDate(i.fecha) : "") + (i.nro ? " · Nº " + i.nro : "");
+      monto = maskFmt(i.importe);
+    } else if(i.estado === "repetido"){
+      titulo = i.archivo; sub = "Repetido: no se cuenta"; monto = "—";
+    } else {
+      titulo = i.archivo; sub = "Subido el " + new Date(i.subido).toLocaleDateString("es-AR",{day:"numeric",month:"short"}) + " · sin leer todavía"; monto = "—";
+    }
+    return '<div class="rv-det-item' + (i.estado === "repetido" ? " rep" : "") + '"><a href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' +
+      escapeHtml(titulo) + '<small>' + escapeHtml(sub) + '</small></a><b>' + escapeHtml(monto) + '</b></div>';
+  }).join("");
 }
 
 function rvSetEstado(txt, clase){
