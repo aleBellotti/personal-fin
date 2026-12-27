@@ -245,6 +245,11 @@ details.cfg[open] summary::after{transform:rotate(45deg)}
 .plan-pend-bot small{display:block;color:var(--muted);font-size:.78rem;margin-top:4px}
 #plan-consejos .mono-alert{margin:0 0 8px}
 
+.rv-aviso{display:flex;align-items:center;gap:10px;background:var(--surface-2);border-left:4px solid var(--ink);border-radius:12px;padding:12px 14px;margin:0 0 12px;cursor:pointer}
+.rv-aviso>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rv-aviso b{font-size:.95rem;font-weight:600}
+.rv-aviso small{font-size:.8rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.rv-aviso-chev{font-size:1.4rem;color:var(--muted)}
 .rv-montos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:8px 0 12px}
 .rv-monto{background:var(--surface-2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .rv-monto span{font-size:.8rem;color:var(--muted)}
@@ -356,6 +361,9 @@ details.cfg[open] summary::after{transform:rotate(45deg)}
   <div class="screen-area" id="screen-area">
 
   <div class="panel active" id="panel-resumen">
+  <div class="rv-aviso goto" id="rv-aviso" data-goto="rendiciones" data-filtro="cargado" role="button" tabindex="0" hidden>
+    <div><b id="rv-aviso-tit">Rendición lista para mandar</b><small id="rv-aviso-sub"></small></div><span class="rv-aviso-chev">›</span>
+  </div>
   <div class="hero-card goto" data-goto="analisis" role="button" tabindex="0">
     <div class="hero-top">
       <div class="hero-top-text">
@@ -1204,7 +1212,7 @@ docRef.onSnapshot(function(snap){
   if(snap.exists){
     var data = snap.data();
     applyRemote(data);
-    if(fromServer){ cloudReady = true; firstSnapshot = false; }
+    if(fromServer){ cloudReady = true; firstSnapshot = false; setTimeout(rvAutoCheck, 0); }
   } else if(fromServer){
     // cuenta nueva (o doc inexistente de verdad): recién ahora es seguro subir lo local
     cloudReady = true; firstSnapshot = false;
@@ -2512,6 +2520,7 @@ try{ rvEnCurso = JSON.parse(localStorage.getItem("rendiciones_rv_encurso") || "n
 function renderRvMontos(){
   var el = document.getElementById("rv-lista"); if(!el) return;
   renderPjCard();
+  renderRvAviso();
   var listas = state.expenses.filter(function(e){ return e.rendicion && !e.rendicion.tipo && e.estado === "cargado"; });
   var tot = listas.reduce(function(t,e){ return t + (Number(e.monto)||0); }, 0);
   el.textContent = maskFmt(tot);
@@ -2570,6 +2579,7 @@ function rvUpsert(rid, desc, monto, fecha, link){
     return 0;
   }
   link.id = rid;
+  rvNuevasDesc.push(desc + " " + fmt(monto));
   state.expenses.push({
     id: uid(), desc: desc, monto: Number(monto), fecha: fecha || todayISO(),
     categoria: "Viáticos", estado: "cargado", pagadoPorMi: true, cuenta: "citi", codigo: null, tipo: null, log: [],
@@ -2577,8 +2587,10 @@ function rvUpsert(rid, desc, monto, fecha, link){
   });
   return 1;
 }
+var rvNuevasDesc = [];
 function rvImportar(lista){
   var nuevas = 0;
+  rvNuevasDesc = [];
   lista.forEach(function(r){
     if(!r || !r.id) return;
     var cant = r.cantidad || (r.items||[]).length;
@@ -2598,6 +2610,35 @@ function rvImportar(lista){
   if(nuevas){ save(); renderAll(); }
   return nuevas;
 }
+
+// aviso en el Resumen: rendiciones armadas que todavía no se mandaron a la empresa
+function renderRvAviso(){
+  var av = document.getElementById("rv-aviso"); if(!av) return;
+  var listas = state.expenses.filter(function(e){ return e.rendicion && e.estado === "cargado"; })
+    .sort(function(a,b){ return String(a.fecha).localeCompare(String(b.fecha)); });
+  av.hidden = !listas.length;
+  if(!listas.length) return;
+  var tot = listas.reduce(function(t,e){ return t + (Number(e.monto)||0); }, 0);
+  document.getElementById("rv-aviso-tit").textContent = listas.length === 1
+    ? "Rendición lista para mandar: " + maskFmt(tot)
+    : listas.length + " rendiciones listas para mandar: " + maskFmt(tot);
+  document.getElementById("rv-aviso-sub").textContent = listas.map(function(e){ return e.desc; }).join(" · ") + ". Tocá para marcarlas como enviadas.";
+}
+function rvToast(txt){
+  var el = document.getElementById("rv-toast");
+  if(!el){ el = document.createElement("div"); el.id = "rv-toast"; el.style.cssText = "position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);max-width:90vw;background:var(--ink);color:var(--bg);font-size:.82rem;padding:9px 16px;border-radius:14px;z-index:60;pointer-events:none;text-align:center;transition:opacity .3s"; document.body.appendChild(el); }
+  el.textContent = txt; el.style.opacity = "1";
+  clearTimeout(rvToast.t); rvToast.t = setTimeout(function(){ el.style.opacity = "0"; }, 4500);
+}
+// busca rendiciones nuevas sola al abrir la app y al volver a ella (como mucho cada 5 minutos)
+var rvUltimaAuto = 0;
+function rvAutoCheck(){
+  if(!cloudReady || !getSheetsCfg()) return;
+  if(Date.now() - rvUltimaAuto < 5 * 60 * 1000) return;
+  rvUltimaAuto = Date.now();
+  rvBuscar(true);
+}
+document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "visible") rvAutoCheck(); });
 
 // --- peajes y seguro (mensual) ---
 var pjEnCurso = null;
@@ -2663,6 +2704,7 @@ function rvBuscar(silencioso){
   if(!silencioso) rvSetEstado("Buscando…");
   return sheetsCall(cfg, { action:"rendiciones" }).then(function(j){
     var nuevas = rvImportar(j.rendiciones || []);
+    if(nuevas && rvNuevasDesc.length) rvToast((rvNuevasDesc.length === 1 ? "Se cargó " : "Se cargaron: ") + rvNuevasDesc.join(" · "));
     if(j.enCurso){ rvEnCurso = j.enCurso; try{ localStorage.setItem("rendiciones_rv_encurso", JSON.stringify(j.enCurso)); }catch(e){} }
     if(j.peajesEnCurso){ pjEnCurso = j.peajesEnCurso; try{ localStorage.setItem("rendiciones_pj_encurso", JSON.stringify(j.peajesEnCurso)); }catch(e){} }
     renderRvMontos();
@@ -2701,7 +2743,7 @@ document.getElementById("rv-buscar").addEventListener("click", function(){ rvBus
 // --- tocar un ítem del Resumen lleva a su pestaña ---
 var rvBuscado = false;
 document.querySelector('.nav-btn[data-tab="rendiciones"]').addEventListener("click", function(){
-  if(!rvBuscado && cloudReady){ rvBuscado = true; rvBuscar(true); }
+  if(!rvBuscado && cloudReady){ rvBuscado = true; if(Date.now() - rvUltimaAuto > 60 * 1000) rvBuscar(true); }
 });
 function irATab(tab, filtro){
   var btn = document.querySelector('.nav-btn[data-tab="'+tab+'"]');
