@@ -441,6 +441,19 @@ details.cfg[open] summary::after{transform:rotate(45deg)}
         <button class="btn btn-ghost" id="rv-buscar" style="flex:1">Actualizar</button>
       </div>
     </div>
+    <div class="card" id="pj-card">
+      <div class="hero-label" style="margin-bottom:4px">Peajes y seguro (mensual)</div>
+      <div class="rv-montos">
+        <div class="rv-monto"><span>Facturas de peajes</span><b id="pj-curso">—</b><small id="pj-curso-sub">Tocá Actualizar</small></div>
+        <div class="rv-monto"><span>Seguro mensual</span><b id="pj-seguro">—</b><small id="pj-seguro-sub">Memo G4S "Gastos movilidad"</small></div>
+      </div>
+      <details class="rv-det" id="pj-det" hidden><summary><span id="pj-det-sum">Ver facturas subidas</span></summary><div id="pj-det-list" class="rv-det-list"></div></details>
+      <div class="form-row" style="margin-bottom:10px"><label for="pj-seguro-monto">Monto mensual del seguro</label><input id="pj-seguro-monto" type="number" step="0.01" min="0" placeholder="0.00"></div>
+      <p class="hint-text" id="pj-estado" style="margin:0 0 10px">Subí las facturas a la carpeta "Peajes comprobantes". El primer día hábil de cada mes se arma la rendición de peajes con el memo del seguro y te llega por mail.</p>
+      <div class="btn-row" style="margin-top:0">
+        <button class="btn btn-primary" id="pj-solicitar" style="flex:1">Pedir rendición de peajes ahora</button>
+      </div>
+    </div>
     <div class="disclosure" id="r-add-disclosure">
       <button class="disclosure-btn" id="r-add-disclosure-btn">
         <span>+ Nuevo gasto a rendir</span>
@@ -1407,7 +1420,7 @@ function renderExpenses(){
         '</div>' +
         '<div class="item-meta">'+origenLine+'</div>' +
         (codeLine ? '<div class="item-meta">'+codeLine+'</div>' : '') +
-        (e.rendicion ? '<div class="item-meta rv-links">'+(e.rendicion.pdfUrl ? '<a href="'+escapeHtml(driveDescarga(e.rendicion.pdfUrl))+'" target="_blank" rel="noopener">Descargar PDF</a>' : '')+(e.rendicion.planillaUrl ? '<a href="'+escapeHtml(e.rendicion.planillaUrl)+'" target="_blank" rel="noopener">Planilla</a>' : '')+'<span class="item-date">'+(e.rendicion.cantidad||0)+' comprobantes</span></div>' : '') +
+        (e.rendicion ? '<div class="item-meta rv-links">'+(e.rendicion.pdfUrl ? '<a href="'+escapeHtml(driveDescarga(e.rendicion.pdfUrl))+'" target="_blank" rel="noopener">'+(e.rendicion.tipo === "seguro" ? "Descargar memo" : "Descargar PDF")+'</a>' : '')+(e.rendicion.planillaUrl ? '<a href="'+escapeHtml(e.rendicion.planillaUrl)+'" target="_blank" rel="noopener">Planilla</a>' : '')+'<span class="item-date">'+(e.rendicion.tipo === "seguro" ? "Memo del seguro" : (e.rendicion.cantidad||0)+(e.rendicion.tipo === "peajes" ? " facturas de peajes" : " comprobantes"))+'</span></div>' : '') +
         (actions ? '<div class="item-actions">'+actions+'</div>' : '') +
       '</div>'
     );
@@ -2498,7 +2511,8 @@ var rvEnCurso = null;
 try{ rvEnCurso = JSON.parse(localStorage.getItem("rendiciones_rv_encurso") || "null"); }catch(e){}
 function renderRvMontos(){
   var el = document.getElementById("rv-lista"); if(!el) return;
-  var listas = state.expenses.filter(function(e){ return e.rendicion && e.estado === "cargado"; });
+  renderPjCard();
+  var listas = state.expenses.filter(function(e){ return e.rendicion && !e.rendicion.tipo && e.estado === "cargado"; });
   var tot = listas.reduce(function(t,e){ return t + (Number(e.monto)||0); }, 0);
   el.textContent = maskFmt(tot);
   document.getElementById("rv-lista-sub").textContent = listas.length
@@ -2543,31 +2557,106 @@ function rvSetEstado(txt, clase){
   el.className = "hint-text" + (clase ? " " + clase : "");
   el.textContent = txt;
 }
+// crea el gasto de una rendición lista, o lo actualiza si se rearmó y todavía no se mandó
+function rvUpsert(rid, desc, monto, fecha, link){
+  var previa = state.expenses.find(function(e){ return e.rendicion && e.rendicion.id === rid; });
+  if(previa){
+    if(previa.estado === "cargado" && (Number(previa.monto) !== Number(monto) || previa.rendicion.pdfUrl !== link.pdfUrl)){
+      previa.monto = Number(monto);
+      previa.rendicion.pdfUrl = link.pdfUrl; previa.rendicion.planillaUrl = link.planillaUrl;
+      previa.rendicion.cantidad = link.cantidad;
+      return 1;
+    }
+    return 0;
+  }
+  link.id = rid;
+  state.expenses.push({
+    id: uid(), desc: desc, monto: Number(monto), fecha: fecha || todayISO(),
+    categoria: "Viáticos", estado: "cargado", pagadoPorMi: true, cuenta: "citi", codigo: null, tipo: null, log: [],
+    rendicion: link
+  });
+  return 1;
+}
 function rvImportar(lista){
   var nuevas = 0;
   lista.forEach(function(r){
-    if(!r || !r.id || !(Number(r.total) > 0)) return;
-    var previa = state.expenses.find(function(e){ return e.rendicion && e.rendicion.id === r.id; });
-    if(previa){
-      // si la rendición se rearmó y todavía no se mandó, se actualizan monto y links
-      if(previa.estado === "cargado" && (Number(previa.monto) !== Number(r.total) || previa.rendicion.pdfUrl !== r.pdfUrl)){
-        previa.monto = Number(r.total);
-        previa.rendicion.pdfUrl = r.pdfUrl || ""; previa.rendicion.planillaUrl = r.planillaUrl || "";
-        previa.rendicion.cantidad = r.cantidad || (r.items||[]).length;
-        nuevas++;
-      }
+    if(!r || !r.id) return;
+    var cant = r.cantidad || (r.items||[]).length;
+    if(r.tipo === "peajes"){
+      if(Number(r.total) > 0)
+        nuevas += rvUpsert(r.id, r.descripcion || ("Peajes " + fmtDate(r.fecha)), r.total, r.fecha,
+          { tipo:"peajes", pdfUrl: r.pdfUrl || "", planillaUrl: r.planillaUrl || "", carpetaUrl: r.carpetaUrl || "", cantidad: cant });
+      if(r.seguro && Number(r.seguro.monto) > 0)
+        nuevas += rvUpsert(r.id + "-seguro", "Seguro" + (r.seguro.mes ? " " + r.seguro.mes : ""), r.seguro.monto, r.fecha,
+          { tipo:"seguro", pdfUrl: r.seguro.memoUrl || "", planillaUrl: "", carpetaUrl: r.carpetaUrl || "", cantidad: 0 });
       return;
     }
-    state.expenses.push({
-      id: uid(), desc: r.descripcion || ("Rendición viáticos " + fmtDate(r.fecha)), monto: Number(r.total), fecha: r.fecha || todayISO(),
-      categoria: "Viáticos", estado: "cargado", pagadoPorMi: true, cuenta: "citi", codigo: null, tipo: null, log: [],
-      rendicion: { id: r.id, pdfUrl: r.pdfUrl || "", planillaUrl: r.planillaUrl || "", carpetaUrl: r.carpetaUrl || "", cantidad: r.cantidad || (r.items||[]).length }
-    });
-    nuevas++;
+    if(!(Number(r.total) > 0)) return;
+    nuevas += rvUpsert(r.id, r.descripcion || ("Rendición viáticos " + fmtDate(r.fecha)), r.total, r.fecha,
+      { pdfUrl: r.pdfUrl || "", planillaUrl: r.planillaUrl || "", carpetaUrl: r.carpetaUrl || "", cantidad: cant });
   });
   if(nuevas){ save(); renderAll(); }
   return nuevas;
 }
+
+// --- peajes y seguro (mensual) ---
+var pjEnCurso = null;
+try{ pjEnCurso = JSON.parse(localStorage.getItem("rendiciones_pj_encurso") || "null"); }catch(e){}
+// monto del seguro: el configurado acá; si no hay, el último gasto "Seguro" cargado
+function seguroMonto(){
+  var s = state.settings && Number(state.settings.seguroMonto);
+  if(s > 0) return s;
+  var ult = state.expenses.filter(function(e){ return /^segu/i.test(e.desc || ""); })
+    .sort(function(a,b){ return String(b.fecha).localeCompare(String(a.fecha)); })[0];
+  return ult ? Number(ult.monto) || 0 : 0;
+}
+function renderPjCard(){
+  var b = document.getElementById("pj-seguro"); if(!b) return;
+  var m = seguroMonto();
+  b.textContent = m ? maskFmt(m) : "—";
+  var inp = document.getElementById("pj-seguro-monto");
+  if(document.activeElement !== inp) inp.value = m ? m : "";
+  var c = document.getElementById("pj-curso"), cs = document.getElementById("pj-curso-sub");
+  var det = document.getElementById("pj-det");
+  if(!pjEnCurso){ c.textContent = "—"; cs.textContent = "Tocá Actualizar"; det.hidden = true; return; }
+  var n = pjEnCurso.cantidad || 0;
+  c.textContent = n === 1 ? "1 factura" : n + " facturas";
+  cs.textContent = n ? "Subidas, sin rendir todavía" : "La carpeta no tiene facturas nuevas";
+  var items = pjEnCurso.items || [];
+  det.hidden = !items.length;
+  if(!items.length) return;
+  document.getElementById("pj-det-sum").textContent = "Ver " + (n === 1 ? "la factura subida" : "las " + n + " facturas subidas");
+  document.getElementById("pj-det-list").innerHTML = items.map(function(i){
+    var url = "https://drive.google.com/file/d/" + encodeURIComponent(i.archivoId) + "/view";
+    return '<div class="rv-det-item"><a href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' + escapeHtml(i.archivo) +
+      '<small>Subida el ' + escapeHtml(new Date(i.subido).toLocaleDateString("es-AR",{day:"numeric",month:"short"})) + '</small></a><b></b></div>';
+  }).join("");
+}
+function pjSetEstado(txt, clase){
+  var el = document.getElementById("pj-estado");
+  el.className = "hint-text" + (clase ? " " + clase : "");
+  el.textContent = txt;
+}
+document.getElementById("pj-seguro-monto").addEventListener("change", function(){
+  var v = Math.round((Number(this.value) || 0) * 100) / 100;
+  if(!(v > 0)){ renderPjCard(); return; }
+  if(!state.settings) state.settings = {};
+  state.settings.seguroMonto = v;
+  save();
+  renderPjCard();
+  pjSetEstado("Monto del seguro guardado: " + fmt(v) + ". Se usa desde el próximo memo.", "");
+});
+document.getElementById("pj-solicitar").addEventListener("click", function(){
+  var cfg = getSheetsCfg();
+  if(!cfg){ pjSetEstado("Para usar esto, conectá Google Sheets en Configuración → Respaldo y copias.", "warn-text"); return; }
+  var btn = this; btn.disabled = true;
+  sheetsCall(cfg, { action:"solicitar_rendicion", tipo:"peajes", nota:"" }).then(function(j){
+    pjSetEstado(j.yaPedida ? "Ya había un pedido de peajes en curso. Se arma esta noche." : "Listo, pedido enviado. Esta noche se arma la rendición de peajes (con el memo del seguro si este mes todavía no salió) y te llega por mail.", "");
+  }).catch(function(err){
+    btn.disabled = false;
+    pjSetEstado(String(err.message||err).indexOf("Acción desconocida") >= 0 ? "Falta actualizar el Apps Script de Google Sheets para usar esta función." : "No se pudo enviar el pedido: " + (err.message || err), "warn-text");
+  });
+});
 function rvBuscar(silencioso){
   var cfg = getSheetsCfg();
   if(!cfg){ if(!silencioso) rvSetEstado("Para usar esto, conectá Google Sheets en Configuración → Respaldo y copias.", "warn-text"); return Promise.resolve(); }
@@ -2575,8 +2664,14 @@ function rvBuscar(silencioso){
   return sheetsCall(cfg, { action:"rendiciones" }).then(function(j){
     var nuevas = rvImportar(j.rendiciones || []);
     if(j.enCurso){ rvEnCurso = j.enCurso; try{ localStorage.setItem("rendiciones_rv_encurso", JSON.stringify(j.enCurso)); }catch(e){} }
+    if(j.peajesEnCurso){ pjEnCurso = j.peajesEnCurso; try{ localStorage.setItem("rendiciones_pj_encurso", JSON.stringify(j.peajesEnCurso)); }catch(e){} }
     renderRvMontos();
-    var pend = j.solicitudes || [];
+    var todas = j.solicitudes || [];
+    var pend = todas.filter(function(s){ return s.tipo !== "peajes"; });
+    var pendPj = todas.filter(function(s){ return s.tipo === "peajes"; });
+    document.getElementById("pj-solicitar").disabled = pendPj.length > 0;
+    if(pendPj.length) pjSetEstado("Pedido de peajes enviado el " + new Date(pendPj[0].fecha).toLocaleDateString("es-AR",{day:"numeric",month:"long"}) + ". Se arma esa noche y te llega por mail.", "");
+    else pjSetEstado("Subí las facturas a la carpeta \"Peajes comprobantes\". El primer día hábil de cada mes se arma la rendición de peajes con el memo del seguro y te llega por mail.", "");
     if(nuevas) rvSetEstado(nuevas === 1 ? "Se cargó 1 rendición nueva en la lista de gastos." : "Se cargaron " + nuevas + " rendiciones nuevas.", "");
     else if(pend.length) rvSetEstado("Pedido enviado el " + new Date(pend[0].fecha).toLocaleDateString("es-AR",{day:"numeric",month:"long"}) + ". Te aviso acá cuando esté lista.", "");
     else rvSetEstado("No hay pedidos pendientes. Subí los comprobantes a la carpeta \"Viaticos comprobanes\" y pedí la rendición.", "");

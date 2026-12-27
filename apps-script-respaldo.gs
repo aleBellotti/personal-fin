@@ -10,6 +10,8 @@ const CHUNK = 40000; // una celda admite 50000 caracteres
 const VIATICOS_FOLDER_ID = '1tII4H85_l_YPbP7CYtrL8Tu-9PiEnEOl';
 // Carpeta "Viaticos comprobanes": bandeja donde se suben los escaneos durante la semana
 const BANDEJA_FOLDER_ID = '1uyZG2SIyqP8Uj23evylHtBa_hOEAGGtk';
+// Carpeta "Peajes comprobantes": bandeja de facturas de peajes (rendición mensual con el memo del seguro)
+const PEAJES_FOLDER_ID = '11NS5S4yVbCnxBSS2PMKunLw4C7f77n5w';
 
 function doGet() {
   return out({ ok: true, msg: 'Respaldo activo' });
@@ -24,7 +26,7 @@ function doPost(e) {
     if (req.action === 'ping') return out({ ok: true });
     if (req.action === 'backup') return out(backup(req.data));
     if (req.action === 'restore') return out(restore());
-    if (req.action === 'solicitar_rendicion') return out(solicitarRendicion(req.nota));
+    if (req.action === 'solicitar_rendicion') return out(solicitarRendicion(req.nota, req.tipo));
     if (req.action === 'rendiciones') return out(listarRendiciones());
     return out({ ok: false, error: 'Acción desconocida' });
   } catch (err) {
@@ -127,13 +129,16 @@ function restore() {
 // ---------- rendiciones de viáticos ----------
 
 // La app pide una rendición: queda un archivo solicitud-<id>.json en la carpeta Viaticos
-function solicitarRendicion(nota) {
+// tipo: 'viaticos' (semanal) o 'peajes' (peajes + memo del seguro)
+function solicitarRendicion(nota, tipo) {
+  tipo = tipo === 'peajes' ? 'peajes' : 'viaticos';
   const carpeta = DriveApp.getFolderById(VIATICOS_FOLDER_ID);
-  const pendiente = buscarSolicitudes(carpeta);
+  const pendiente = buscarSolicitudes(carpeta).filter(function (s) { return (s.tipo || 'viaticos') === tipo; });
   if (pendiente.length) return { ok: true, yaPedida: true, solicitud: pendiente[0] };
   const ahora = new Date();
   const sol = {
     id: 'sol-' + ahora.getTime(),
+    tipo: tipo,
     fecha: ahora.toISOString(),
     nota: String(nota || '').slice(0, 500),
     estado: 'pendiente'
@@ -175,7 +180,27 @@ function listarRendiciones() {
     else { delete sol._fileId; pendientes.push(sol); }
   });
   rendiciones.sort(function (a, b) { return String(b.fecha).localeCompare(String(a.fecha)); });
-  return { ok: true, rendiciones: rendiciones, solicitudes: pendientes, enCurso: rendicionEnCurso(carpeta, rendiciones) };
+  return { ok: true, rendiciones: rendiciones, solicitudes: pendientes, enCurso: rendicionEnCurso(carpeta, rendiciones),
+    peajesEnCurso: peajesEnCurso(rendiciones) };
+}
+
+// Facturas subidas a "Peajes comprobantes" que todavía no entraron en una rendición de peajes
+function peajesEnCurso(rendiciones) {
+  const rendidos = {};
+  rendiciones.forEach(function (r) {
+    if (r.tipo !== 'peajes') return;
+    (r.items || []).forEach(function (it) { if (it.archivoId) rendidos[it.archivoId] = true; });
+    (r.duplicadosDescartados || []).forEach(function (id) { rendidos[id] = true; });
+  });
+  const items = [];
+  const it = DriveApp.getFolderById(PEAJES_FOLDER_ID).getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    if (f.isTrashed() || rendidos[f.getId()]) continue;
+    items.push({ archivoId: f.getId(), archivo: f.getName(), subido: f.getDateCreated().toISOString() });
+  }
+  items.sort(function (a, b) { return String(a.subido).localeCompare(String(b.subido)); });
+  return { cantidad: items.length, items: items };
 }
 
 // Comprobantes subidos a la bandeja que todavía no entraron en ninguna rendición.
